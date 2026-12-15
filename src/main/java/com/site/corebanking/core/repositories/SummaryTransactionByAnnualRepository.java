@@ -18,7 +18,8 @@ public interface SummaryTransactionByAnnualRepository extends Repository<Transac
                    MAX(t.amount) AS maxAmount,
                    MIN(t.amount) AS minAmount,
                    ROUND(AVG(t.amount), 2) AS averageAmount,
-                   COALESCE(SUM(t.fee), 0) AS totalFee
+                   COALESCE(SUM(t.fee), 0) AS totalFee,
+                   COALESCE(SUM(a.balance), 0) AS total_balance
             FROM transaction t
             WHERE t.transaction_time >= :fromDate
               AND t.transaction_time <= :toDate
@@ -28,7 +29,6 @@ public interface SummaryTransactionByAnnualRepository extends Repository<Transac
             @Param("toDate") LocalDateTime toDate,
             @Param("transactionTypes") List<String> transactionTypes);
 
-    /** Không truyền loại giao dịch: bỏ TRANSFER_IN (trùng TRANSFER_OUT) và phí duy trì. */
     default SummaryTransactionByAnnualResponse execute(LocalDateTime fromDate, LocalDateTime toDate,
             List<String> transactionTypes) {
         List<String> transactionQuery = List.of(

@@ -14,4 +14,6 @@ public interface SummaryTransactionByAnnualResponse {
     BigDecimal getAverageAmount();
 
     BigDecimal getTotalFee();
+
+    BigDecimal getTotalBalance();
 }
