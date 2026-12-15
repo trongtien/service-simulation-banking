@@ -10,11 +10,15 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.site.corebanking.core.entities.TransactionEntity;
+import com.site.corebanking.core.enums.TransactionTypeEnum;
 import com.site.corebanking.core.repositories.view.DailyTransactionTotalView;
 
 @Repository
 public interface TransactionRepository
         extends JpaRepository<TransactionEntity, Long>, JpaSpecificationExecutor<TransactionEntity> {
+
+    boolean existsByAccountIdAndTransactionTypeAndTransactionTimeGreaterThanEqual(Long accountId,
+            TransactionTypeEnum transactionType, LocalDateTime from);
 
     /**
      * Số giao dịch, tổng tiền và tổng phí theo (ngày, loại giao dịch)

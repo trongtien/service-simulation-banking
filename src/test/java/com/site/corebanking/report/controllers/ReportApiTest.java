@@ -102,7 +102,7 @@ class ReportApiTest {
         assertThat(JsonPath.<List<String>>read(json, "$.balance.tiers[*].tier"))
                 .containsExactly("LOW", "MEDIUM", "HIGH");
         assertThat(JsonPath.<List<String>>read(json, "$.transactions.byType[*].transactionType"))
-                .containsExactly("DEPOSIT", "WITHDRAW", "TRANSFER_IN", "TRANSFER_OUT");
+                .containsExactly("DEPOSIT", "WITHDRAW", "TRANSFER_IN", "TRANSFER_OUT", "MAINTENANCE_FEE");
     }
 
     @Test

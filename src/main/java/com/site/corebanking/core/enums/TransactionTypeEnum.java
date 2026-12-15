@@ -16,7 +16,9 @@ public enum TransactionTypeEnum {
     /** Nhan Chuyen khoang */
     TRANSFER_IN(true),
     /** Chuyen di */
-    TRANSFER_OUT(false);
+    TRANSFER_OUT(false),
+    /** Phi duy tri tai khoan */
+    MAINTENANCE_FEE(false);
 
     /** true: tiền vào tài khoản (cộng số dư); false: tiền ra (trừ số dư). Phí luôn trừ vào số dư. */
     private final boolean credit;

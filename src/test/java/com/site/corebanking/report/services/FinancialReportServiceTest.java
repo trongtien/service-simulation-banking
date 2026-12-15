@@ -86,7 +86,8 @@ class FinancialReportServiceTest {
                         tuple(TransactionTypeEnum.DEPOSIT, 2L),
                         tuple(TransactionTypeEnum.WITHDRAW, 2L),
                         tuple(TransactionTypeEnum.TRANSFER_IN, 1L),
-                        tuple(TransactionTypeEnum.TRANSFER_OUT, 1L));
+                        tuple(TransactionTypeEnum.TRANSFER_OUT, 1L),
+                        tuple(TransactionTypeEnum.MAINTENANCE_FEE, 0L));
         TypeSummary withdraw = report.transactions().byType().get(1);
         assertThat(withdraw.totalAmount()).isEqualByComparingTo("1500000");
         assertThat(withdraw.totalFee()).isEqualByComparingTo("1500");

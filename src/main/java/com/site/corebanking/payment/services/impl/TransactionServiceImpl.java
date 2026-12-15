@@ -1,5 +1,9 @@
 package com.site.corebanking.payment.services.impl;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +38,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class TransactionServiceImpl implements TransactionService {
 
+    private static final String MAINTENANCE_FEE_LOCATION = "Phí duy trì tài khoản";
+
     private final TransactionRepository transactionRepository;
     private final AccountLedger ledger;
     private final TransactionMapper transactionMapper;
@@ -48,6 +54,21 @@ public class TransactionServiceImpl implements TransactionService {
     @Transactional
     public TransactionResponse withdraw(CashTransactionRequest request) {
         return post(request, TransactionTypeEnum.WITHDRAW);
+    }
+
+    // Kiểm tra sau khi đã khóa tài khoản: job chạy trùng trên nhiều instance cũng chỉ trừ 1 lần mỗi tháng
+    @Override
+    @Transactional
+    public boolean chargeMaintenanceFee(Long accountId, BigDecimal amount) {
+        AccountEntity account = ledger.lock(accountId, MessageErrorTransaction.ACCOUNT_NOT_FOUND);
+        LocalDateTime startOfMonth = LocalDate.now().withDayOfMonth(1).atStartOfDay();
+        if (transactionRepository.existsByAccountIdAndTransactionTypeAndTransactionTimeGreaterThanEqual(accountId,
+                TransactionTypeEnum.MAINTENANCE_FEE, startOfMonth)) {
+            return false;
+        }
+
+        ledger.post(account, TransactionTypeEnum.MAINTENANCE_FEE, amount, MAINTENANCE_FEE_LOCATION);
+        return true;
     }
 
     @Override

@@ -30,7 +30,7 @@ mini-core-banking-api/
 │   ├── account/                    Khách hàng, tài khoản, danh mục tỉnh/thành
 │   ├── payment/                    Nộp/rút tiền, chuyển khoản, phí giao dịch
 │   ├── report/                     Thống kê, báo cáo tài chính, xuất Excel/PDF
-│   ├── schedule/                   Giao dịch định kỳ (cron job), chưa triển khai
+│   ├── schedule/                   Giao dịch định kỳ (cron job): trừ phí duy trì tài khoản
 │   └── core/                       Phần dùng chung cho mọi module
 ├── src/main/resources/
 │   ├── application.properties      Cấu hình app, đọc biến môi trường DB_*
@@ -95,7 +95,7 @@ Các exception nghiệp vụ, cùng một `@RestControllerAdvice` chuyển chún
 | `account/` | Khách hàng: tạo mới (tự sinh mã khách hàng `cusNo`), cập nhật, xoá mềm, tìm kiếm. Tài khoản: mở, đổi hạn mức giao dịch và trạng thái (khóa/mở khóa), đóng, tìm kiếm. Danh mục 34 tỉnh/thành | `/customers`, `/accounts`, `/provinces` |
 | `payment/` | Nộp tiền, rút tiền, chuyển khoản giữa 2 tài khoản, tính phí giao dịch, tra cứu lịch sử giao dịch | `/transactions` |
 | `report/` | Thống kê tài khoản theo hạng số dư, khách hàng theo tỉnh và vùng miền. Báo cáo tài chính theo kỳ, xuất file Excel/PDF | `/statistics`, `/reports` |
-| `schedule/` | Giao dịch định kỳ: thanh toán hóa đơn hàng tháng, trừ phí duy trì tài khoản. Chưa triển khai | |
+| `schedule/` | Giao dịch định kỳ: job tự động trừ phí duy trì tài khoản hàng tháng | Không có, chạy nền |
 
 Request, response và quy tắc của từng API: xem [Tài liệu API](#tài-liệu-api).
 
@@ -234,7 +234,7 @@ Mọi lỗi trả về cùng một định dạng:
 |---|---|
 | Loại thiết bị đăng nhập (`osType`) | `ANDROID`, `IOS`, `WEB` |
 | Trạng thái tài khoản (`accountStatus`) | `ACTIVE`, `LOCKED`, `CLOSED` |
-| Loại giao dịch (`transactionType`) | `DEPOSIT` (nộp tiền), `WITHDRAW` (rút tiền), `TRANSFER_OUT` (chuyển đi), `TRANSFER_IN` (nhận chuyển khoản) |
+| Loại giao dịch (`transactionType`) | `DEPOSIT` (nộp tiền), `WITHDRAW` (rút tiền), `TRANSFER_OUT` (chuyển đi), `TRANSFER_IN` (nhận chuyển khoản), `MAINTENANCE_FEE` (phí duy trì tài khoản) |
 | Hạng tài khoản (`tier`), theo số dư | `LOW` (dưới 10 triệu), `MEDIUM` (từ 10 triệu đến dưới 100 triệu), `HIGH` (từ 100 triệu) |
 | Vùng miền (`region`) | `NORTH`, `CENTRAL`, `SOUTH` |
 | Chu kỳ báo cáo (`groupBy`) | `DAY`, `WEEK` (thứ Hai – Chủ nhật), `MONTH` (tháng dương lịch) |
@@ -737,6 +737,19 @@ Kèm tham số phân trang. Ví dụ `GET /transactions?accountId=1&page=1&size=
 
 Khoảng ngược trả `400 minAmount must be less than or equal to maxAmount` hoặc `400 fromDate must be before or equal to toDate`.
 
+### Phí duy trì tài khoản (job hàng tháng)
+
+`MaintenanceFeeJob` (Spring `@Scheduled`) chạy lúc 01:00 ngày 1 hàng tháng, trừ phí của mọi tài khoản `ACTIVE`. Mỗi lần trừ là 1 giao dịch `MAINTENANCE_FEE`, xem qua `GET /transactions?transactionType=MAINTENANCE_FEE`.
+
+- Mỗi tài khoản chỉ bị trừ 1 lần mỗi tháng, kể cả khi job chạy lại hoặc chạy trên nhiều instance.
+- Tài khoản không đủ số dư, hoặc có hạn mức giao dịch nhỏ hơn mức phí, được bỏ qua và ghi log. Tài khoản `LOCKED`, `CLOSED` không bị trừ.
+- App tắt đúng lúc job chạy thì tháng đó không thu phí.
+
+| Cấu hình | Mặc định | Ý nghĩa |
+|---|---|---|
+| `app.maintenance-fee.amount` | `10000` | Mức phí (VND) |
+| `app.maintenance-fee.cron` | `0 0 1 1 * *` | Lịch chạy. Đặt `-` để tắt |
+
 ### Thống kê (`/statistics`)
 
 #### `GET /statistics/accounts/by-tier`: tài khoản và giao dịch theo hạng
@@ -808,7 +821,7 @@ Ví dụ, rút gọn còn 2 tỉnh mỗi vùng:
 | Phần | Nội dung |
 |---|---|
 | `balance` | Tổng số dư toàn hệ thống đầu kỳ (`openingBalance`) và cuối kỳ (`closingBalance`), chênh lệch (`netChange`), số tài khoản đang mở cuối kỳ (`accountCount`), phân bố số dư cuối kỳ theo hạng (`tiers`) |
-| `transactions` | Số giao dịch trong kỳ, tổng tiền vào (`totalInflow` = `DEPOSIT` + `TRANSFER_IN`), tổng tiền ra (`totalOutflow` = `WITHDRAW` + `TRANSFER_OUT`, chưa gồm phí), tổng phí đã thu (`totalFee`), chi tiết theo từng loại giao dịch (`byType`) |
+| `transactions` | Số giao dịch trong kỳ, tổng tiền vào (`totalInflow` = `DEPOSIT` + `TRANSFER_IN`), tổng tiền ra (`totalOutflow` = `WITHDRAW` + `TRANSFER_OUT` + `MAINTENANCE_FEE`, chưa gồm phí giao dịch), tổng phí giao dịch đã thu (`totalFee`, không gồm phí duy trì), chi tiết theo từng loại giao dịch (`byType`) |
 | `trend` | Mỗi chu kỳ: số giao dịch, tiền vào, tiền ra, phí, và `netFlow` = tiền vào − tiền ra − phí. Có đủ mọi chu kỳ trong kỳ (chu kỳ không có giao dịch thì bằng 0); chu kỳ đầu và cuối bị cắt theo ngày đầu và cuối kỳ |
 
 Số dư cuối kỳ được suy ra từ số dư hiện tại trừ đi các giao dịch sau kỳ, còn số dư đầu kỳ bằng số dư cuối kỳ trừ dòng tiền ròng trong kỳ. Nhờ vậy báo cáo dựng được cho bất kỳ kỳ nào mà không cần lưu ảnh chụp số dư hằng ngày.
@@ -841,7 +854,8 @@ Ví dụ `GET /reports/financial?fromDate=2026-12-01&toDate=2026-12-31&groupBy=W
       { "transactionType": "DEPOSIT", "transactionCount": 2, "totalAmount": 120150000.50, "totalFee": 0.00 },
       { "transactionType": "WITHDRAW", "transactionCount": 1, "totalAmount": 1000000.00, "totalFee": 1000.00 },
       { "transactionType": "TRANSFER_IN", "transactionCount": 1, "totalAmount": 2000000.00, "totalFee": 0.00 },
-      { "transactionType": "TRANSFER_OUT", "transactionCount": 1, "totalAmount": 2000000.00, "totalFee": 1000.00 }
+      { "transactionType": "TRANSFER_OUT", "transactionCount": 1, "totalAmount": 2000000.00, "totalFee": 1000.00 },
+      { "transactionType": "MAINTENANCE_FEE", "transactionCount": 0, "totalAmount": 0.00, "totalFee": 0.00 }
     ]
   },
   "trend": [

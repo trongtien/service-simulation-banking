@@ -47,6 +47,9 @@ public interface AccountRepository
 
     boolean existsByCustomerCusNoAndAccountStatusNot(String cusNo, AccountStatusEnum accountStatus);
 
+    @Query("select a.id from AccountEntity a where a.accountStatus = :accountStatus order by a.id")
+    List<Long> findIdsByAccountStatus(@Param("accountStatus") AccountStatusEnum accountStatus);
+
     /**
      * Số tài khoản chưa đóng và tổng số giao dịch của chúng, gom theo hạng số dư
      * hiện tại (AccountTierEnum).

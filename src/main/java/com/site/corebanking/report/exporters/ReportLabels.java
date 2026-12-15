@@ -38,7 +38,7 @@ final class ReportLabels {
     static final String TRANSACTION_SECTION = "2. Giao dịch và phí đã thu trong kỳ";
     static final String[] TYPE_HEADERS = { "Loại giao dịch", "Số giao dịch", "Tổng số tiền", "Phí đã thu" };
     static final String TOTAL_INFLOW = "Tổng tiền vào (nạp, nhận chuyển khoản)";
-    static final String TOTAL_OUTFLOW = "Tổng tiền ra (rút, chuyển khoản đi)";
+    static final String TOTAL_OUTFLOW = "Tổng tiền ra (rút, chuyển khoản đi, phí duy trì)";
     static final String TOTAL_FEE = "Tổng phí giao dịch đã thu";
 
     static final String TREND_SECTION = "3. Xu hướng giao dịch";
@@ -60,6 +60,7 @@ final class ReportLabels {
             case WITHDRAW -> "Rút tiền";
             case TRANSFER_IN -> "Nhận chuyển khoản";
             case TRANSFER_OUT -> "Chuyển khoản đi";
+            case MAINTENANCE_FEE -> "Phí duy trì tài khoản";
         };
     }
 

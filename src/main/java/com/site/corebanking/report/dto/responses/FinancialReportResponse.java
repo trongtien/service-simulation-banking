@@ -68,7 +68,7 @@ public record FinancialReportResponse(
             long transactionCount,
             @Schema(description = "Tổng tiền vào: DEPOSIT + TRANSFER_IN", example = "900000000.00")
             BigDecimal totalInflow,
-            @Schema(description = "Tổng tiền ra: WITHDRAW + TRANSFER_OUT (chưa gồm phí)", example = "640000000.00")
+            @Schema(description = "Tổng tiền ra: WITHDRAW + TRANSFER_OUT + MAINTENANCE_FEE (chưa gồm phí giao dịch)", example = "640000000.00")
             BigDecimal totalOutflow,
             @Schema(description = "Tổng phí giao dịch đã thu trong kỳ", example = "520000.00")
             BigDecimal totalFee,
