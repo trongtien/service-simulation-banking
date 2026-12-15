@@ -827,6 +827,8 @@ Trả về file tải xuống (`Content-Disposition: attachment`), tên dạng `
 | Số dư theo hạng | Số tài khoản chưa đóng và tổng số dư **hiện tại** theo từng hạng |
 | Xu hướng giao dịch | Số giao dịch và tổng tiền theo từng ngày trong kỳ, chỉ tính `DEPOSIT`, `WITHDRAW`, `TRANSFER_OUT`. Ngày không có giao dịch thì không có dòng |
 
+Tối đa 2 lượt xuất chạy cùng lúc, lượt tiếp theo phải chờ. Đổi bằng `app.report.max-concurrent-exports` (`-1` là không giới hạn).
+
 ```bash
 curl -OJ -H "Authorization: Bearer $TOKEN" "http://localhost:8080/reports/financial/export?fromDate=2026-12-01&toDate=2026-12-31&format=PDF"
 ```

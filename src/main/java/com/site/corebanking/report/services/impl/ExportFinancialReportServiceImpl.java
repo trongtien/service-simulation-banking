@@ -24,7 +24,7 @@ public class ExportFinancialReportServiceImpl implements ExportFinancialReportSe
     private final ExportPdfService exportPdfService;
 
     @Override
-    @ConcurrencyLimit(2)
+    @ConcurrencyLimit(limitString = "${app.report.max-concurrent-exports}")
     public byte[] execute(LocalDate from, LocalDate to, ReportFormatEnum format) {
         SummaryFinancialReportResponse report = summaryFinancialReportService.execute(from, to);
 
