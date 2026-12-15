@@ -61,7 +61,8 @@ public class StatisticsController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(required = false) List<TransactionTypeEnum> transactionTypes) {
 
-        SummaryTransactionByAnnualResponse result = summaryTransactionByAnnualService.execute(fromDate, toDate, type, transactionTypes)
+        SummaryTransactionByAnnualResponse result = summaryTransactionByAnnualService.execute(fromDate, toDate, type,
+                transactionTypes);
 
         return ResponseEntity.ok(result);
     }
