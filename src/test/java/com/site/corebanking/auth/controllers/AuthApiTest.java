@@ -556,7 +556,7 @@ class AuthApiTest {
         String phone = "07%08d".formatted(seq);
         String created = body(mockMvc.perform(bearer(json(post("/customers"), """
                 {"fullName": "Nguyen Van A", "cccd": "%s", "phone": "%s", "email": "auth%d@example.com",
-                 "provinceCode": "79"}""".formatted(cccd, phone, seq)), adminToken())).andExpect(status().isOk()));
+                 "provinceCode": "79", "customerTypeCode": "INDIVIDUAL"}""".formatted(cccd, phone, seq)), adminToken())).andExpect(status().isOk()));
         return new Customer(JsonPath.<Number>read(created, "$.id").longValue(), JsonPath.read(created, "$.cusNo"),
                 cccd, phone, "user" + seq);
     }

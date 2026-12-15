@@ -79,7 +79,7 @@ class MaintenanceFeeJobTest {
         long unique = ThreadLocalRandom.current().nextLong(100_000_000L);
         String customer = postJson("/customers", """
                 {"fullName": "Nguyen Van A", "cccd": "0793%08d", "phone": "03%08d", "email": "m%d@example.com",
-                 "provinceCode": "79"}""".formatted(unique, unique, unique));
+                 "provinceCode": "79", "customerTypeCode": "INDIVIDUAL"}""".formatted(unique, unique, unique));
         String account = postJson("/accounts", """
                 {"cusNo": "%s", "transactionLimit": 1000000}""".formatted(JsonPath.<String>read(customer, "$.cusNo")));
         long accountId = JsonPath.<Number>read(account, "$.id").longValue();

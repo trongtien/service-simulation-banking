@@ -18,6 +18,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.site.corebanking.core.entities.AccountEntity;
+import com.site.corebanking.core.entities.CustomerEntity;
+import com.site.corebanking.core.entities.CustomerTypeEntity;
 import com.site.corebanking.core.entities.TransactionEntity;
 import com.site.corebanking.core.enums.AccountStatusEnum;
 import com.site.corebanking.core.enums.TransactionTypeEnum;
@@ -33,6 +35,7 @@ import com.site.corebanking.payment.dto.query.TransactionSearchQuery;
 import com.site.corebanking.payment.dto.requests.CashTransactionRequest;
 import com.site.corebanking.payment.dto.responses.TransactionResponse;
 import com.site.corebanking.payment.mapper.TransactionMapper;
+import com.site.corebanking.payment.services.impl.TransactionLimitValidateImplService;
 import com.site.corebanking.payment.services.impl.TransactionServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,7 +54,7 @@ class TransactionServiceTest {
     void setUp() {
         AccountLedger ledger = new AccountLedger(accountRepository, transactionRepository, transactionMapper,
                 new TransactionFreeService(), event -> {
-                });
+                }, new TransactionLimitValidateImplService());
         transactionService = new TransactionServiceImpl(transactionRepository, ledger, transactionMapper);
     }
 
@@ -131,6 +134,20 @@ class TransactionServiceTest {
     }
 
     @Test
+    void withdraw_over_customer_type_limit_is_rejected() {
+        AccountEntity account = account(1L, "10000", "5000");
+        account.getCustomer().getCustomerType().setTransactionLimit(new BigDecimal("1000"));
+        lockReturns(account);
+
+        UnprocessableEntityException ex = assertThrows(UnprocessableEntityException.class,
+                () -> transactionService.withdraw(cash(1L, "1000.01"), null));
+
+        assertEquals(MessageErrorTransaction.EXCEEDS_CUSTOMER_TYPE_LIMIT, ex.getMessage());
+        assertThat(account.getBalance()).isEqualByComparingTo("10000");
+        verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
     void withdraw_exactly_at_limit_is_allowed() {
         AccountEntity account = account(1L, "10000", "1000");
         lockReturns(account);
@@ -178,7 +195,15 @@ class TransactionServiceTest {
         account.setAccountStatus(AccountStatusEnum.ACTIVE);
         account.setBalance(new BigDecimal(balance));
         account.setTransactionLimit(new BigDecimal(limit));
+        account.setCustomer(individualCustomer());
         return account;
+    }
+
+    private static CustomerEntity individualCustomer() {
+        CustomerEntity customer = new CustomerEntity();
+        customer.setCustomerType(
+                new CustomerTypeEntity("INDIVIDUAL", "Khách hàng Cá nhân", new BigDecimal("500000000")));
+        return customer;
     }
 
     private static CashTransactionRequest cash(Long accountId, String amount) {

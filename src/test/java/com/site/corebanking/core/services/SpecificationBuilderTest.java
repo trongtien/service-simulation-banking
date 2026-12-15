@@ -16,6 +16,7 @@ import org.springframework.data.jpa.domain.Specification;
 import com.site.corebanking.core.entities.CustomerEntity;
 import com.site.corebanking.core.enums.RegionEnum;
 import com.site.corebanking.core.repositories.CustomerRepository;
+import com.site.corebanking.core.repositories.CustomerTypeRepository;
 import com.site.corebanking.core.repositories.ProvinceRepository;
 
 @DataJpaTest
@@ -26,6 +27,9 @@ class SpecificationBuilderTest {
 
     @Autowired
     private ProvinceRepository provinceRepository;
+
+    @Autowired
+    private CustomerTypeRepository customerTypeRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -107,6 +111,7 @@ class SpecificationBuilderTest {
         customer.setCusNo(provinceCode + "000000000" + i);
         customer.setAddress(address);
         customer.setProvince(provinceRepository.getReferenceById(provinceCode));
+        customer.setCustomerType(customerTypeRepository.getReferenceById("INDIVIDUAL"));
         return customer;
     }
 }

@@ -27,10 +27,6 @@ public interface CustomerRepository
     @EntityGraph(attributePaths = { "province", "customerType" })
     Optional<CustomerEntity> findByIdAndDeletedFalse(Long id);
 
-    /**
-     * Danh sách có lọc + phân trang: JOIN luôn tỉnh/thành (tránh N+1), câu COUNT
-     * không JOIN.
-     */
     @Override
     @EntityGraph(attributePaths = { "province", "customerType" })
     Page<CustomerEntity> findAll(Specification<CustomerEntity> spec, Pageable pageable);

@@ -48,7 +48,7 @@ class AccountStatusHistoryApiTest {
         long unique = ThreadLocalRandom.current().nextLong(100_000_000L);
         String customer = send(post("/customers"), """
                 {"fullName": "Nguyen Van A", "cccd": "0792%08d", "phone": "09%08d", "email": "h%d@example.com",
-                 "provinceCode": "79"}""".formatted(unique, unique, unique))
+                 "provinceCode": "79", "customerTypeCode": "INDIVIDUAL"}""".formatted(unique, unique, unique))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String cusNo = JsonPath.read(customer, "$.cusNo");
         accountId = createAccount(cusNo);
@@ -162,7 +162,7 @@ class AccountStatusHistoryApiTest {
         long unique = ThreadLocalRandom.current().nextLong(100_000_000L);
         String other = send(post("/customers"), """
                 {"fullName": "Tran Thi B", "cccd": "0012%08d", "phone": "03%08d", "email": "o%d@example.com",
-                 "provinceCode": "01"}""".formatted(unique, unique, unique))
+                 "provinceCode": "01", "customerTypeCode": "INDIVIDUAL"}""".formatted(unique, unique, unique))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         long othersAccount = createAccount(JsonPath.read(other, "$.cusNo"));
 

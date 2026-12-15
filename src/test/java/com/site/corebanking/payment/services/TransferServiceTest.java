@@ -20,6 +20,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.site.corebanking.core.entities.AccountEntity;
+import com.site.corebanking.core.entities.CustomerEntity;
+import com.site.corebanking.core.entities.CustomerTypeEntity;
 import com.site.corebanking.core.entities.TransactionEntity;
 import com.site.corebanking.core.entities.TransferEntity;
 import com.site.corebanking.core.enums.AccountStatusEnum;
@@ -35,6 +37,7 @@ import com.site.corebanking.payment.dto.requests.TransferRequest;
 import com.site.corebanking.payment.dto.responses.TransferResponse;
 import com.site.corebanking.payment.mapper.TransactionMapper;
 import com.site.corebanking.payment.mapper.TransferMapper;
+import com.site.corebanking.payment.services.impl.TransactionLimitValidateImplService;
 import com.site.corebanking.payment.services.impl.TransferServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -55,7 +58,7 @@ class TransferServiceTest {
         AccountLedger ledger = new AccountLedger(accountRepository, transactionRepository,
                 new TransactionMapper(),
                 new TransactionFreeService(), event -> {
-                });
+                }, new TransactionLimitValidateImplService());
         transferService = new TransferServiceImpl(transferRepository, accountRepository, ledger, new TransferMapper());
     }
 
@@ -215,7 +218,15 @@ class TransferServiceTest {
         account.setAccountStatus(AccountStatusEnum.ACTIVE);
         account.setBalance(new BigDecimal(balance));
         account.setTransactionLimit(new BigDecimal(limit));
+        account.setCustomer(individualCustomer());
         return account;
+    }
+
+    private static CustomerEntity individualCustomer() {
+        CustomerEntity customer = new CustomerEntity();
+        customer.setCustomerType(
+                new CustomerTypeEntity("INDIVIDUAL", "Khách hàng Cá nhân", new BigDecimal("500000000")));
+        return customer;
     }
 
     private static TransferRequest transfer(Long from, Long to, String amount) {

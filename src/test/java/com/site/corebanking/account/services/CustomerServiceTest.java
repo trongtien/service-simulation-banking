@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +26,7 @@ import com.site.corebanking.account.dto.requests.UpdateCustomerRequest;
 import com.site.corebanking.account.mapper.CustomerMapper;
 import com.site.corebanking.account.services.impl.CustomerServiceImpl;
 import com.site.corebanking.core.entities.CustomerEntity;
+import com.site.corebanking.core.entities.CustomerTypeEntity;
 import com.site.corebanking.core.entities.ProvinceEntity;
 import com.site.corebanking.core.enums.AccountStatusEnum;
 import com.site.corebanking.core.enums.RegionEnum;
@@ -33,6 +35,7 @@ import com.site.corebanking.core.exception.ResourceNotFoundException;
 import com.site.corebanking.core.exception.UnprocessableEntityException;
 import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.CustomerRepository;
+import com.site.corebanking.core.repositories.CustomerTypeRepository;
 import com.site.corebanking.core.repositories.ProvinceRepository;
 import com.site.corebanking.core.services.CusNoGenerator;
 
@@ -48,6 +51,9 @@ public class CustomerServiceTest {
     private ProvinceRepository provinceRepository;
 
     @Mock
+    private CustomerTypeRepository customerTypeRepository;
+
+    @Mock
     private AccountRepository accountRepository;
 
     @Mock
@@ -60,15 +66,20 @@ public class CustomerServiceTest {
     private UpdateCustomerRequest updateRequest;
     private ProvinceEntity hoChiMinh;
     private ProvinceEntity haNoi;
+    private CustomerTypeEntity individual;
+    private CustomerTypeEntity vip;
 
     @BeforeEach
     void setUp() {
         validRequest = new CreateCustomerRequest(
-                "Nguyen Van A", "079203001234", "0912345678", "a@example.com", "123 Nguyen Hue, Quan 1", "79");
+                "Nguyen Van A", "079203001234", "0912345678", "a@example.com", "INDIVIDUAL", "123 Nguyen Hue, Quan 1",
+                "79");
         updateRequest = new UpdateCustomerRequest(
-                "Nguyen Van B", "0987654321", "b@example.com", "1 Trang Tien, Hoan Kiem", "01");
+                "Nguyen Van B", "0987654321", "b@example.com", "VIP", "1 Trang Tien, Hoan Kiem", "01");
         hoChiMinh = new ProvinceEntity("79", "TP. Hồ Chí Minh", RegionEnum.SOUTH);
         haNoi = new ProvinceEntity("01", "Hà Nội", RegionEnum.NORTH);
+        individual = new CustomerTypeEntity("INDIVIDUAL", "Khách hàng Cá nhân", new BigDecimal("500000000"));
+        vip = new CustomerTypeEntity("VIP", "Khách hàng VIP", new BigDecimal("2000000000"));
     }
 
     @Test
@@ -76,7 +87,8 @@ public class CustomerServiceTest {
         CustomerEntity entity = new CustomerEntity();
         when(provinceRepository.findById("79")).thenReturn(Optional.of(hoChiMinh));
         when(cusNoGenerator.generate("079203001234", "0912345678", "79")).thenReturn("791234567890");
-        when(customerMapper.toEntity(validRequest, hoChiMinh, "791234567890")).thenReturn(entity);
+        when(customerTypeRepository.findById("INDIVIDUAL")).thenReturn(Optional.of(individual));
+        when(customerMapper.toEntity(validRequest, hoChiMinh, "791234567890", individual)).thenReturn(entity);
         when(customerRepository.save(entity)).thenReturn(entity);
 
         CustomerEntity result = customerService.create(validRequest);
@@ -125,12 +137,13 @@ public class CustomerServiceTest {
         CustomerEntity existing = new CustomerEntity();
         when(customerRepository.findActiveByIdForUpdate(id)).thenReturn(Optional.of(existing));
         when(provinceRepository.findById("01")).thenReturn(Optional.of(haNoi));
+        when(customerTypeRepository.findById("VIP")).thenReturn(Optional.of(vip));
         when(customerRepository.saveAndFlush(existing)).thenReturn(existing);
 
         CustomerEntity result = customerService.update(id, updateRequest);
 
         assertEquals(existing, result);
-        verify(customerMapper).updateEntity(existing, updateRequest, haNoi);
+        verify(customerMapper).updateEntity(existing, updateRequest, haNoi, vip);
         verify(customerRepository).saveAndFlush(existing);
     }
 
@@ -193,6 +206,32 @@ public class CustomerServiceTest {
                 () -> customerService.update(id, updateRequest));
 
         assertEquals(MessageErrorCustomer.INVALID_PROVINCE, ex.getMessage());
+        verify(customerRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void create_invalid_customer_type() {
+        when(provinceRepository.findById("79")).thenReturn(Optional.of(hoChiMinh));
+        when(customerTypeRepository.findById("INDIVIDUAL")).thenReturn(Optional.empty());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> customerService.create(validRequest));
+
+        assertEquals(MessageErrorCustomer.INVALID_CUSTOMER_TYPE, ex.getMessage());
+        verify(customerRepository, never()).save(any());
+    }
+
+    @Test
+    void update_invalid_customer_type() {
+        Long id = 1L;
+        when(customerRepository.findActiveByIdForUpdate(id)).thenReturn(Optional.of(new CustomerEntity()));
+        when(provinceRepository.findById("01")).thenReturn(Optional.of(haNoi));
+        when(customerTypeRepository.findById("VIP")).thenReturn(Optional.empty());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> customerService.update(id, updateRequest));
+
+        assertEquals(MessageErrorCustomer.INVALID_CUSTOMER_TYPE, ex.getMessage());
         verify(customerRepository, never()).saveAndFlush(any());
     }
 

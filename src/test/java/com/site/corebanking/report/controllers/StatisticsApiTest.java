@@ -232,7 +232,7 @@ class StatisticsApiTest {
         int seq = SEQ.incrementAndGet() % 100_000_000;
         return postJson("/customers", """
                 {"fullName": "Stat %1$d", "cccd": "098%1$09d", "phone": "07%1$08d", "email": "stat%1$d@example.com",
-                 "provinceCode": "%2$s"}""".formatted(seq, provinceCode))
+                 "provinceCode": "%2$s", "customerTypeCode": "INDIVIDUAL"}""".formatted(seq, provinceCode))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
     }

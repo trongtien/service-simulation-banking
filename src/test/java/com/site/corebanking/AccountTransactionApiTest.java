@@ -189,7 +189,8 @@ class AccountTransactionApiTest {
         mockMvc.perform(delete("/customers/{id}", customerId)).andExpect(status().isNotFound());
         mockMvc.perform(get("/customers").param("cusNo", cusNo)).andExpect(jsonPath("$.items.length()").value(0));
         putJson("/customers/" + customerId, """
-                {"fullName": "X", "phone": "0900000000", "email": "x@example.com", "provinceCode": "79"}""")
+                {"fullName": "X", "phone": "0900000000", "email": "x@example.com", "provinceCode": "79",
+                 "customerTypeCode": "INDIVIDUAL"}""")
                 .andExpect(status().isNotFound());
         postJson("/accounts", "{\"cusNo\": \"%s\", \"transactionLimit\": 10}".formatted(cusNo))
                 .andExpect(status().isNotFound())
@@ -201,7 +202,7 @@ class AccountTransactionApiTest {
                 .andExpect(jsonPath("$.cusNo").value(cusNo));
         postJson("/customers", """
                 {"fullName": "Again", "cccd": "%s", "phone": "0399999999", "email": "again-%s@example.com",
-                 "provinceCode": "79"}""".formatted(cccd, cccd))
+                 "provinceCode": "79", "customerTypeCode": "INDIVIDUAL"}""".formatted(cccd, cccd))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(MessageErrorCustomer.INVALID_EXIST_CCCD));
     }
@@ -958,7 +959,7 @@ class AccountTransactionApiTest {
         int seq = PHONE_SEQ.incrementAndGet();
         return postJson("/customers", """
                 {"fullName": "%1$s", "cccd": "079%2$09d", "phone": "09%2$08d", "email": "it%3$d@example.com",
-                 "provinceCode": "%4$s"}""".formatted(fullName, seq % 100_000_000, seq, provinceCode))
+                 "provinceCode": "%4$s", "customerTypeCode": "INDIVIDUAL"}""".formatted(fullName, seq % 100_000_000, seq, provinceCode))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cusNo").value(matchesPattern("^" + provinceCode + "\\d{10}$")))
                 .andReturn().getResponse().getContentAsString();
