@@ -29,7 +29,7 @@ public class SummaryTransactionByAnnualServiceImpl implements SummaryTransaction
     public SummaryTransactionByAnnualResponse execute(LocalDate from, LocalDate to,
             ReportTimeAnnualTypeEnum reportTimeAnnualType, List<TransactionTypeEnum> transactionTypes) {
 
-        if ((from == null) != (to == null)) { // chỉ nhập 1 đầu ngày
+        if ((from == null) != (to == null)) {
             throw new BusinessException(MessageErrorReport.INCOMPLETE_DATE_RANGE);
         }
 
