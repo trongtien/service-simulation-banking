@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.site.corebanking.specifications.CustomerSpecificationsTest
--------------------------------------------------------------------------------
-Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.096 s -- in com.site.corebanking.specifications.CustomerSpecificationsTest

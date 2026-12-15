@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.site.corebanking.ConcurrentTransactionApiTest
--------------------------------------------------------------------------------
-Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 36.76 s -- in com.site.corebanking.ConcurrentTransactionApiTest
