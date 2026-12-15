@@ -9,7 +9,6 @@ import org.springframework.stereotype.Repository;
 
 import com.site.corebanking.core.entities.UserEntity;
 
-/** "Active" = khách hàng của user chưa bị xóa mềm. */
 @Repository
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query("select u from UserEntity u join fetch u.customer c where u.username = :username and c.deleted = false")

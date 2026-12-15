@@ -18,7 +18,7 @@ public class AccessTokenIssuer {
     public static final String ISSUER = "mini-core-banking-api";
     public static final String CLAIM_ROLE = "role";
     /**
-     * Id phiên đăng nhập: user_devices.id với USER, admin_sessions.id với ADMIN.
+     * Id phiên đăng nhập: user_devices.id với USER, admin_devices.id với ADMIN.
      */
     public static final String CLAIM_SESSION_ID = "sid";
 

@@ -255,7 +255,7 @@ class AccountServiceTest {
         assertThat(saved.getValue().getOldStatus()).isEqualTo(oldStatus);
         assertThat(saved.getValue().getNewStatus()).isEqualTo(newStatus);
         assertThat(saved.getValue().getReason()).isEqualTo(reason);
-        assertThat(saved.getValue().getChangedBy()).isSameAs(admin);
+        assertThat(saved.getValue().getAdmin()).isSameAs(admin);
     }
 
     private static CustomerEntity customer() {

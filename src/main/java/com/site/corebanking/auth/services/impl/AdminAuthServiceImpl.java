@@ -14,12 +14,12 @@ import com.site.corebanking.auth.services.AdminAuthService;
 import com.site.corebanking.auth.services.PasswordVerifier;
 import com.site.corebanking.auth.services.RefreshTokens;
 import com.site.corebanking.core.entities.AdminEntity;
-import com.site.corebanking.core.entities.AdminSessionEntity;
+import com.site.corebanking.core.entities.AdminDeviceEntity;
 import com.site.corebanking.core.enums.AdminStatusEnum;
 import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.exception.UnauthorizedException;
 import com.site.corebanking.core.repositories.AdminRepository;
-import com.site.corebanking.core.repositories.AdminSessionRepository;
+import com.site.corebanking.core.repositories.AdminDeviceRepository;
 import com.site.corebanking.core.security.AccessTokenIssuer;
 import com.site.corebanking.core.security.AuthProperties;
 
@@ -30,7 +30,7 @@ import lombok.RequiredArgsConstructor;
 public class AdminAuthServiceImpl implements AdminAuthService {
 
     private final AdminRepository adminRepository;
-    private final AdminSessionRepository adminSessionRepository;
+    private final AdminDeviceRepository adminDeviceRepository;
     private final PasswordVerifier passwordVerifier;
     private final AccessTokenIssuer accessTokenIssuer;
     private final AuthProperties authProperties;
@@ -43,10 +43,11 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         passwordVerifier.verify(request.password(), found.map(AdminEntity::getPasswordHash));
 
         String refreshToken = RefreshTokens.generate();
-        AdminSessionEntity session = new AdminSessionEntity();
+        AdminDeviceEntity session = new AdminDeviceEntity();
         session.setAdmin(found.orElseThrow());
+        session.setOsType(request.osType());
         session.setRefreshTokenHash(RefreshTokens.hash(refreshToken));
-        adminSessionRepository.save(session);
+        adminDeviceRepository.save(session);
 
         return issueTokens(session, refreshToken);
     }
@@ -55,7 +56,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     @Transactional
     public TokenResponse refresh(String refreshToken) {
         LocalDateTime oldestValidLogin = LocalDateTime.now().minus(authProperties.adminRefreshTokenTtl());
-        AdminSessionEntity session = adminSessionRepository
+        AdminDeviceEntity session = adminDeviceRepository
                 .findByRefreshTokenHashForUpdate(RefreshTokens.hash(refreshToken))
                 .filter(found -> found.getCreatedAt().isAfter(oldestValidLogin))
                 .filter(found -> found.getAdmin().getAdminStatus() == AdminStatusEnum.ACTIVE)
@@ -70,10 +71,10 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     @Override
     @Transactional
     public void logout(Long sessionId) {
-        adminSessionRepository.findById(sessionId).ifPresent(session -> session.setRefreshTokenHash(null));
+        adminDeviceRepository.findById(sessionId).ifPresent(session -> session.setRefreshTokenHash(null));
     }
 
-    private TokenResponse issueTokens(AdminSessionEntity session, String refreshToken) {
+    private TokenResponse issueTokens(AdminDeviceEntity session, String refreshToken) {
         String accessToken = accessTokenIssuer.issue(session.getAdmin().getUsername(), RoleEnum.ADMIN,
                 session.getId());
         return TokenResponse.bearer(accessToken, authProperties.accessTokenTtl(), refreshToken);

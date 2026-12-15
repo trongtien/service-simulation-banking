@@ -16,7 +16,8 @@ public class OpenApiConfig {
 
     private static final String BEARER_AUTH = "bearerAuth";
     private static final String[] USER_ONLY_PATHS = {
-            "/auth/register", "/auth/login", "/auth/refresh", "/auth/logout" };
+            "/auth/register", "/auth/login", "/auth/refresh", "/auth/logout",
+            "/accounts/*/lock", "/accounts/*/unlock" };
     private static final String[] SHARED_PATHS = { "/auth/me", "/provinces" };
 
     @Bean

@@ -11,7 +11,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Component;
 
 import com.site.corebanking.core.enums.RoleEnum;
-import com.site.corebanking.core.repositories.AdminSessionRepository;
+import com.site.corebanking.core.repositories.AdminDeviceRepository;
 import com.site.corebanking.core.repositories.UserDeviceRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -24,16 +24,16 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SessionJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
-    private final AdminSessionRepository adminSessionRepository;
+    private final AdminDeviceRepository adminDeviceRepository;
     private final UserDeviceRepository userDeviceRepository;
 
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         RoleEnum role = RoleEnum.valueOf(jwt.getClaimAsString(AccessTokenIssuer.CLAIM_ROLE));
         String sessionId = jwt.getClaimAsString(AccessTokenIssuer.CLAIM_SESSION_ID);
-        // Token admin phát hành trước khi có admin_sessions không có sid
+        // Token admin phát hành trước khi có admin_devices không có sid
         boolean active = sessionId != null && switch (role) {
-            case ADMIN -> adminSessionRepository.existsActiveSession(Long.valueOf(sessionId));
+            case ADMIN -> adminDeviceRepository.existsActiveSession(Long.valueOf(sessionId));
             case USER -> userDeviceRepository.existsActiveSession(Long.valueOf(sessionId));
         };
         if (!active) {

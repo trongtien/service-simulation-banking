@@ -66,7 +66,7 @@ Các module nghiệp vụ dùng chung một bố cục.
 |---|---|
 | `config/` | Cấu hình Spring: OpenAPI/Swagger, phân quyền theo URL (`SecurityConfig`), khóa ký JWT (`JwtConfig`) |
 | `security/` | Phát hành access token, kiểm tra phiên đăng nhập của token, chuyển lỗi 401/403 về định dạng lỗi chung |
-| `entities/` | JPA entity ánh xạ các bảng `customers`, `accounts`, `transaction`, `transfers`, `provinces`, `admins`, `admin_sessions`, `users`, `user_devices` |
+| `entities/` | JPA entity ánh xạ các bảng `customers`, `accounts`, `transaction`, `transfers`, `provinces`, `admins`, `admin_devices`, `users`, `user_devices` |
 | `enums/` | Trạng thái và phân loại dùng chung: trạng thái/hạng tài khoản, loại giao dịch, vùng miền, phép so sánh cho tìm kiếm động |
 | `repositories/` | Spring Data JPA repository. `view/` là các interface nhận kết quả truy vấn tổng hợp (`GROUP BY`) |
 | `services/` | Service dùng chung: `CusNoGenerator` sinh mã khách hàng (`cusNo`) 12 chữ số, `SpecificationBuilder` ghép điều kiện `WHERE` động (chỉ thêm bộ lọc có giá trị) cho các API tìm kiếm nhiều bộ lọc |
@@ -125,10 +125,10 @@ Gửi access token ở header của mỗi request: `Authorization: Bearer <acces
 |---|---|
 | Không cần đăng nhập | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/admin/login`, `/auth/admin/refresh`, Swagger UI, `/actuator/health` |
 | `USER` (khách hàng) và `ADMIN` | `GET /auth/me`, `GET /provinces` |
-| Chỉ `USER` | `POST /auth/logout` |
+| Chỉ `USER` | `POST /auth/logout`, `POST /accounts/{id}/lock`, `POST /accounts/{id}/unlock` |
 | Chỉ `ADMIN` | `POST /auth/admin/logout` và mọi endpoint còn lại |
 
-Các API nghiệp vụ chưa kiểm tra tài khoản có thuộc về người gọi hay không, nên chưa mở cho `USER`. Quy tắc nằm ở `core/config/SecurityConfig`.
+Trừ khóa và mở khóa tài khoản, các API nghiệp vụ chưa kiểm tra tài khoản có thuộc về người gọi hay không, nên chưa mở cho `USER`. Quy tắc nằm ở `core/config/SecurityConfig`.
 
 #### Phân trang
 
@@ -214,6 +214,8 @@ Mọi lỗi trả về cùng một định dạng:
 | DELETE | `/accounts/{id}` | Đóng tài khoản | 204 |
 | GET | `/accounts` | Tìm kiếm tài khoản | 200 |
 | GET | `/accounts/{id}/status-history` | Lịch sử trạng thái tài khoản | 200 |
+| POST | `/accounts/{id}/lock` | Khách hàng tự khóa tài khoản của mình | 200 |
+| POST | `/accounts/{id}/unlock` | Khách hàng tự mở khóa tài khoản của mình | 200 |
 | GET | `/provinces` | Danh mục tỉnh/thành | 200 |
 | POST | `/transactions/deposit` | Nộp tiền | 201 |
 | POST | `/transactions/withdraw` | Rút tiền | 201 |
@@ -233,7 +235,7 @@ Mọi lỗi trả về cùng một định dạng:
 | Access token | 15 phút (`app.auth.access-token-ttl`) | JWT ký HS512 (HMAC-SHA512) bằng `JWT_SECRET`, tối thiểu 64 byte |
 | Refresh token | Tính từ lúc đăng nhập, refresh không gia hạn thêm. Khách hàng: 7 ngày (`app.auth.refresh-token-ttl`). Admin: 12 giờ (`app.auth.admin-refresh-token-ttl`) | Chuỗi ngẫu nhiên, dùng được 1 lần. DB chỉ lưu SHA-256 |
 
-- Mỗi lần đăng nhập mở một phiên riêng (1 dòng trong `user_devices` với khách hàng, `admin_sessions` với admin), nên đăng nhập được trên nhiều thiết bị cùng lúc.
+- Mỗi lần đăng nhập mở một phiên riêng (1 dòng trong `user_devices` với khách hàng, `admin_devices` với admin), nên đăng nhập được trên nhiều thiết bị cùng lúc.
 - Mỗi request đều kiểm tra phiên trong DB: đăng xuất, khóa admin (`admin_status = 'LOCKED'`) hay xoá khách hàng có hiệu lực ngay, không chờ access token hết hạn.
 - Admin đầu tiên được tạo lúc khởi động từ biến môi trường `ADMIN_USERNAME`, `ADMIN_PASSWORD`, xem `infra/README.md`.
 
@@ -264,7 +266,7 @@ Response `201`:
 
 #### `POST /auth/login` và `POST /auth/admin/login`: đăng nhập
 
-Khách hàng gửi `username`, `password`, `osType`; admin gửi `username`, `password`. Response `200`:
+Khách hàng và admin đều gửi `username`, `password`, `osType`. Response `200`:
 
 ```json
 {
@@ -479,7 +481,7 @@ Kèm tham số phân trang. Khoảng ngược trả `400 minBalance must be less
 
 #### `GET /accounts/{id}/status-history`: lịch sử trạng thái
 
-Mọi lần đổi trạng thái của tài khoản, mới nhất trước, kèm tham số phân trang. Chỉ admin xem được. `changedBy` là username của admin thực hiện, lấy từ access token.
+Mọi lần đổi trạng thái của tài khoản, mới nhất trước, kèm tham số phân trang. Chỉ admin xem được. `changedByRole` cho biết người thực hiện là `ADMIN` hay `USER` (chính khách hàng), `changedBy` là username của người đó, lấy từ access token.
 
 ```json
 {
@@ -488,6 +490,7 @@ Mọi lần đổi trạng thái của tài khoản, mới nhất trước, kèm
       "accountId": 1,
       "changedAt": "2026-12-15T11:30:12.482913",
       "changedBy": "admin",
+      "changedByRole": "ADMIN",
       "id": 1,
       "newStatus": "LOCKED",
       "oldStatus": "ACTIVE",
@@ -502,6 +505,22 @@ Mọi lần đổi trạng thái của tài khoản, mới nhất trước, kèm
 ```
 
 Không tìm thấy tài khoản: `404 Account ID not found`.
+
+#### `POST /accounts/{id}/lock` và `POST /accounts/{id}/unlock`: khách hàng tự khóa, mở khóa
+
+Tính năng bổ sung ngoài đề bài, vd khách hàng mất điện thoại cần khóa tài khoản ngay.
+
+Body: `{"reason": "Mất điện thoại"}`, bắt buộc, tối đa 255 ký tự. Trả tài khoản theo cùng định dạng như `GET /accounts/{id}`.
+
+- Chỉ thao tác được trên tài khoản của chính mình. Tài khoản của người khác trả `404` như tài khoản không tồn tại.
+- Chỉ mở khóa được khi lần khóa gần nhất do chính khách hàng thực hiện. Khóa của admin thì chỉ admin mở được.
+- Khóa tài khoản đang khóa, hoặc mở tài khoản đang mở: không làm gì và không ghi lịch sử. Vì vậy, muốn chặn khách hàng tự mở một tài khoản họ đã khóa, admin phải mở khóa rồi khóa lại.
+
+| Status | `message` |
+|---|---|
+| 400 | `reason: Reason is required` |
+| 404 | `Account ID not found` |
+| 422 | `Account was locked by the bank and can only be unlocked by the bank`, `Account is closed and can no longer be changed` |
 
 ### Tỉnh/thành (`/provinces`)
 

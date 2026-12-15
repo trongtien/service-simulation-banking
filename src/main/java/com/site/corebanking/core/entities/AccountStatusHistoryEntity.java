@@ -21,7 +21,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** Một lần đổi trạng thái tài khoản. Chỉ thêm mới, không sửa, không xóa. */
 @Entity
 @Table(name = "account_status_history")
 @Getter
@@ -48,9 +47,13 @@ public class AccountStatusHistoryEntity {
     @Column(name = "reason", nullable = false, updatable = false, length = 255)
     private String reason;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "changed_by", nullable = false, updatable = false)
-    private AdminEntity changedBy;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "admin_id", updatable = false)
+    private AdminEntity admin;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", updatable = false)
+    private UserEntity user;
 
     @Column(name = "changed_at", nullable = false, updatable = false)
     private LocalDateTime changedAt;

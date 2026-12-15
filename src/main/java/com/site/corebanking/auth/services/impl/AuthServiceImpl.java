@@ -46,7 +46,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public ProfileResponse register(RegisterRequest request) {
-        // Một thông báo chung cho mọi trường hợp không khớp, để không dò được từng thông tin của khách hàng
+        // Chỉ trả một message chung chung không trả chi tiết cái nào
         CustomerEntity customer = customerRepository.findActiveByCusNoForUpdate(request.cusNo())
                 .filter(found -> found.getCccd().equals(request.cccd()) && found.getPhone().equals(request.phone()))
                 .orElseThrow(() -> new BusinessException(MessageErrorAuth.CUSTOMER_INFO_MISMATCH));
@@ -68,7 +68,6 @@ public class AuthServiceImpl implements AuthService {
         try {
             return ProfileResponse.from(userRepository.saveAndFlush(user));
         } catch (DataIntegrityViolationException e) {
-            // Dòng khách hàng đang bị khóa nên chỉ còn khả năng 2 khách hàng đăng ký cùng username một lúc
             throw new BusinessException(MessageErrorAuth.USERNAME_EXISTS);
         }
     }
@@ -76,7 +75,8 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public TokenResponse login(LoginRequest request) {
-        Optional<UserEntity> found = userRepository.findActiveByUsername(CredentialRules.normalizeUsername(request.username()));
+        Optional<UserEntity> found = userRepository
+                .findActiveByUsername(CredentialRules.normalizeUsername(request.username()));
         passwordVerifier.verify(request.password(), found.map(UserEntity::getPasswordHash));
         UserEntity user = found.orElseThrow();
 

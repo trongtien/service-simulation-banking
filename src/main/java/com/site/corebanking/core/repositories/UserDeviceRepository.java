@@ -14,7 +14,10 @@ import com.site.corebanking.core.entities.UserDeviceEntity;
 
 @Repository
 public interface UserDeviceRepository extends JpaRepository<UserDeviceEntity, Long> {
-    /** Khóa dòng để 2 request dùng cùng 1 refresh token không cùng đổi được token mới. */
+    /**
+     * Khóa dòng để 2 request dùng cùng 1 refresh token không cùng đổi được token
+     * mới.
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from UserDeviceEntity d where d.refreshTokenHash = :hash")
     Optional<UserDeviceEntity> findByRefreshTokenHashForUpdate(@Param("hash") String hash);

@@ -253,9 +253,23 @@ class AuthApiTest {
     }
 
     @Test
+    void admin_refresh_token_is_stored_hashed_in_admin_devices() throws Exception {
+        String tokens = adminTokens();
+
+        Map<String, Object> device = jdbcTemplate.queryForMap(
+                "select os_type, refresh_token from admin_devices where id = ?",
+                Long.valueOf(sessionId(accessToken(tokens))));
+
+        assertThat(device.get("os_type")).isEqualTo("WEB");
+        assertThat((String) device.get("refresh_token")).hasSize(64).isNotEqualTo(refreshToken(tokens));
+        mockMvc.perform(json(post("/auth/admin/login"), """
+                {"username": "admin", "password": "Admin12345"}""")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void admin_session_ends_at_fixed_deadline_after_login() throws Exception {
         String tokens = adminTokens();
-        jdbcTemplate.update("update admin_sessions set created_at = ? where id = ?",
+        jdbcTemplate.update("update admin_devices set created_at = ? where id = ?",
                 LocalDateTime.now().minusHours(12).minusMinutes(1), Long.valueOf(sessionId(accessToken(tokens))));
 
         adminRefresh(refreshToken(tokens)).andExpect(status().isUnauthorized());
@@ -368,11 +382,12 @@ class AuthApiTest {
     @Test
     void swagger_separates_user_and_admin_apis() throws Exception {
         assertThat(documentedPaths("user")).containsExactlyInAnyOrder("/auth/register", "/auth/login",
-                "/auth/refresh", "/auth/logout", "/auth/me", "/provinces");
+                "/auth/refresh", "/auth/logout", "/auth/me", "/provinces", "/accounts/{id}/lock", "/accounts/{id}/unlock");
         assertThat(documentedPaths("admin"))
                 .contains("/auth/admin/login", "/auth/admin/refresh", "/auth/admin/logout", "/auth/me", "/provinces",
                         "/customers", "/accounts", "/transactions", "/reports/financial")
-                .doesNotContain("/auth/register", "/auth/login", "/auth/refresh", "/auth/logout");
+                .doesNotContain("/auth/register", "/auth/login", "/auth/refresh", "/auth/logout",
+                        "/accounts/{id}/lock", "/accounts/{id}/unlock");
     }
 
     private Set<String> documentedPaths(String group) throws Exception {
@@ -424,7 +439,7 @@ class AuthApiTest {
 
     private ResultActions adminLogin(String username, String password) throws Exception {
         return mockMvc.perform(json(post("/auth/admin/login"), """
-                {"username": "%s", "password": "%s"}""".formatted(username, password)));
+                {"username": "%s", "password": "%s", "osType": "WEB"}""".formatted(username, password)));
     }
 
     private ResultActions refresh(String refreshToken) throws Exception {

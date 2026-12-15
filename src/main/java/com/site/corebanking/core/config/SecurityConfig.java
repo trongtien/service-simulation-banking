@@ -53,6 +53,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/auth/logout").hasRole(RoleEnum.USER.name())
+                        .requestMatchers(HttpMethod.POST, "/accounts/*/lock", "/accounts/*/unlock")
+                        .hasRole(RoleEnum.USER.name())
                         .requestMatchers("/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/provinces").authenticated()
 

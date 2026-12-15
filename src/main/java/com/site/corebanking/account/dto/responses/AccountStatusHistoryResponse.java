@@ -3,6 +3,7 @@ package com.site.corebanking.account.dto.responses;
 import java.time.LocalDateTime;
 
 import com.site.corebanking.core.enums.AccountStatusEnum;
+import com.site.corebanking.core.enums.RoleEnum;
 
 import lombok.Builder;
 import lombok.Data;
@@ -15,7 +16,8 @@ public class AccountStatusHistoryResponse {
     private AccountStatusEnum oldStatus;
     private AccountStatusEnum newStatus;
     private String reason;
-    /** Username của admin thực hiện. */
+    /** ADMIN: changedBy là username của admin; USER: username của khách hàng. */
+    private RoleEnum changedByRole;
     private String changedBy;
     private LocalDateTime changedAt;
 }

@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -13,15 +15,16 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
+import com.site.corebanking.core.enums.OsTypeEnum;
+
 import lombok.Getter;
 import lombok.Setter;
 
-/** Một phiên đăng nhập của admin: mỗi lần đăng nhập thêm 1 dòng. */
 @Entity
-@Table(name = "admin_sessions")
+@Table(name = "admin_devices")
 @Getter
 @Setter
-public class AdminSessionEntity {
+public class AdminDeviceEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id")
@@ -31,11 +34,13 @@ public class AdminSessionEntity {
     @JoinColumn(name = "admin_id", nullable = false, updatable = false)
     private AdminEntity admin;
 
-    /** SHA-256 của refresh token. null = phiên đã đăng xuất. */
-    @Column(name = "refresh_token_hash", unique = true, length = 64)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "os_type", nullable = false, length = 20)
+    private OsTypeEnum osType;
+
+    @Column(name = "refresh_token", unique = true, length = 255)
     private String refreshTokenHash;
 
-    /** Thời điểm đăng nhập; hạn của phiên tính từ đây, refresh không gia hạn thêm. */
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

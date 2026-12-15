@@ -37,7 +37,7 @@ public class AdminAuthController {
 
     private final AdminAuthService adminAuthService;
 
-    @Operation(summary = "Admin login", description = "Opens a session and returns an access token and a refresh token.")
+    @Operation(summary = "Admin login", description = "Opens a session on one device and returns an access token and a refresh token.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = MessageResponseCommon.RESPONSE_SUCCESS, content = @Content(schema = @Schema(implementation = TokenResponse.class))),
             @ApiResponse(responseCode = "401", description = MessageErrorAuth.INVALID_CREDENTIALS, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))

@@ -4,11 +4,17 @@ CREATE TABLE account_status_history (
     old_status  VARCHAR(20)  NOT NULL,
     new_status  VARCHAR(20)  NOT NULL,
     reason      VARCHAR(255) NOT NULL,
-    changed_by  BIGINT       NOT NULL,
+    admin_id    BIGINT,
+    user_id     BIGINT,
     changed_at  TIMESTAMP(6) NOT NULL,
     CONSTRAINT pk_account_status_history PRIMARY KEY (id),
     CONSTRAINT fk_account_status_history_account FOREIGN KEY (account_id) REFERENCES accounts (id),
-    CONSTRAINT fk_account_status_history_admin FOREIGN KEY (changed_by) REFERENCES admins (id),
+    CONSTRAINT fk_account_status_history_admin FOREIGN KEY (admin_id) REFERENCES admins (id),
+    CONSTRAINT fk_account_status_history_user FOREIGN KEY (user_id) REFERENCES users (id),
+    CONSTRAINT ck_account_status_history_actor CHECK (
+        (admin_id IS NOT NULL AND user_id IS NULL)
+        OR (admin_id IS NULL AND user_id IS NOT NULL)
+    ),
     CONSTRAINT ck_account_status_history_old_status CHECK (old_status IN ('ACTIVE', 'LOCKED')),
     CONSTRAINT ck_account_status_history_new_status CHECK (new_status IN ('ACTIVE', 'LOCKED', 'CLOSED')),
     CONSTRAINT ck_account_status_history_changed CHECK (old_status <> new_status)

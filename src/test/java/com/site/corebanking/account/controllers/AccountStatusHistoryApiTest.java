@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.jayway.jsonpath.JsonPath;
 import com.site.corebanking.account.constants.MessageErrorAccount;
 
-/** Đăng nhập admin thật để kiểm tra người thực hiện được lấy từ access token. */
+/** Đăng nhập admin và user thật để kiểm tra người thực hiện được lấy từ access token. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class AccountStatusHistoryApiTest {
@@ -34,12 +34,14 @@ class AccountStatusHistoryApiTest {
     private MockMvc mockMvc;
 
     private String adminToken;
+    private String username;
+    private String userToken;
     private long accountId;
 
     @BeforeEach
     void setUp() throws Exception {
         String login = mockMvc.perform(post("/auth/admin/login").contentType(MediaType.APPLICATION_JSON).content("""
-                {"username": "admin", "password": "Admin12345"}"""))
+                {"username": "admin", "password": "Admin12345", "osType": "WEB"}"""))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         adminToken = JsonPath.read(login, "$.accessToken");
 
@@ -48,10 +50,17 @@ class AccountStatusHistoryApiTest {
                 {"fullName": "Nguyen Van A", "cccd": "0792%08d", "phone": "09%08d", "email": "h%d@example.com",
                  "provinceCode": "79"}""".formatted(unique, unique, unique))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        String account = send(post("/accounts"), """
-                {"cusNo": "%s", "transactionLimit": 1000}""".formatted((String) JsonPath.read(customer, "$.cusNo")))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        accountId = ((Number) JsonPath.read(account, "$.id")).longValue();
+        String cusNo = JsonPath.read(customer, "$.cusNo");
+        accountId = createAccount(cusNo);
+
+        username = "user" + unique;
+        mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                {"cusNo": "%s", "cccd": "0792%08d", "phone": "09%08d", "username": "%s", "password": "Matkhau123"}"""
+                .formatted(cusNo, unique, unique, username))).andExpect(status().isCreated());
+        String userLogin = mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+                {"username": "%s", "password": "Matkhau123", "osType": "WEB"}""".formatted(username)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        userToken = JsonPath.read(userLogin, "$.accessToken");
     }
 
     @Test
@@ -67,6 +76,7 @@ class AccountStatusHistoryApiTest {
                 .andExpect(jsonPath("$.items[0].newStatus").value("CLOSED"))
                 .andExpect(jsonPath("$.items[0].reason").value("Khách hàng yêu cầu"))
                 .andExpect(jsonPath("$.items[0].accountId").value(accountId))
+                .andExpect(jsonPath("$.items[0].changedByRole").value("ADMIN"))
                 .andExpect(jsonPath("$.items[0].changedBy").value("admin"))
                 .andExpect(jsonPath("$.items[0].changedAt").isNotEmpty())
                 .andExpect(jsonPath("$.items[1].newStatus").value("ACTIVE"))
@@ -114,6 +124,60 @@ class AccountStatusHistoryApiTest {
     }
 
     @Test
+    void history_tells_user_and_admin_apart() throws Exception {
+        asUser("lock", accountId).andExpect(status().isOk()).andExpect(jsonPath("$.accountStatus").value("LOCKED"));
+        asUser("unlock", accountId).andExpect(status().isOk()).andExpect(jsonPath("$.accountStatus").value("ACTIVE"));
+        updateAccount("LOCKED", "Nghi ngờ gian lận").andExpect(status().isOk());
+
+        history().andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.items[0].changedByRole").value("ADMIN"))
+                .andExpect(jsonPath("$.items[0].changedBy").value("admin"))
+                .andExpect(jsonPath("$.items[1].changedByRole").value("USER"))
+                .andExpect(jsonPath("$.items[1].changedBy").value(username))
+                .andExpect(jsonPath("$.items[2].reason").value("Mất điện thoại"));
+    }
+
+    @Test
+    void user_cannot_unlock_admin_lock() throws Exception {
+        updateAccount("LOCKED", "Nghi ngờ gian lận").andExpect(status().isOk());
+
+        // Khóa thêm lần nữa không biến khóa của admin thành khóa của user
+        asUser("lock", accountId).andExpect(status().isOk());
+        asUser("unlock", accountId).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.message").value(MessageErrorAccount.LOCKED_BY_BANK));
+        history().andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void admin_can_unlock_user_lock() throws Exception {
+        asUser("lock", accountId).andExpect(status().isOk());
+
+        updateAccount("ACTIVE", "Khách hàng đã xác minh").andExpect(status().isOk());
+        history().andExpect(jsonPath("$.items[0].changedByRole").value("ADMIN"));
+    }
+
+    @Test
+    void user_lock_is_limited_to_own_accounts_and_user_role() throws Exception {
+        long unique = ThreadLocalRandom.current().nextLong(100_000_000L);
+        String other = send(post("/customers"), """
+                {"fullName": "Tran Thi B", "cccd": "0012%08d", "phone": "03%08d", "email": "o%d@example.com",
+                 "provinceCode": "01"}""".formatted(unique, unique, unique))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long othersAccount = createAccount(JsonPath.read(other, "$.cusNo"));
+
+        asUser("lock", othersAccount).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(MessageErrorAccount.NOT_FOUND_ID));
+        send(post("/accounts/{id}/lock", accountId), """
+                {"reason": "x"}""").andExpect(status().isForbidden());
+        mockMvc.perform(post("/accounts/{id}/lock", accountId).header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"reason": " "}""")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("reason: Reason is required"));
+        history().andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
     void only_admin_can_read_history() throws Exception {
         mockMvc.perform(get("/accounts/{id}/status-history", accountId)).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/accounts/{id}/status-history", accountId).with(user("customer").roles("USER")))
@@ -124,6 +188,20 @@ class AccountStatusHistoryApiTest {
     void history_of_unknown_account_is_not_found() throws Exception {
         mockMvc.perform(asAdmin(get("/accounts/{id}/status-history", 999_999_999L))).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value(MessageErrorAccount.NOT_FOUND_ID));
+    }
+
+    private long createAccount(String cusNo) throws Exception {
+        String account = send(post("/accounts"), """
+                {"cusNo": "%s", "transactionLimit": 1000}""".formatted(cusNo))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(account, "$.id")).longValue();
+    }
+
+    private ResultActions asUser(String action, long account) throws Exception {
+        return mockMvc.perform(post("/accounts/{id}/" + action, account)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"reason": "Mất điện thoại"}"""));
     }
 
     private ResultActions updateAccount(String status, String reason) throws Exception {

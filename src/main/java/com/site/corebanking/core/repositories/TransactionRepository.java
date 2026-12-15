@@ -17,9 +17,7 @@ public interface TransactionRepository
         extends JpaRepository<TransactionEntity, Long>, JpaSpecificationExecutor<TransactionEntity> {
 
     /**
-     * Số giao dịch, tổng tiền và tổng phí theo (ngày, loại giao dịch) trong [from,
-     * to). Gom theo ngày ngay trong DB:
-     * kết quả tối đa (số ngày x số loại) dòng dù kỳ có bao nhiêu giao dịch; service
+     * Số giao dịch, tổng tiền và tổng phí theo (ngày, loại giao dịch)
      * gom tiếp theo tuần / tháng.
      * Lọc theo khoảng thời gian dùng index idx_transaction_time. Ngày không có giao
      * dịch thì không có dòng.

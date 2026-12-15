@@ -31,7 +31,6 @@ public interface AccountRepository
     @EntityGraph(attributePaths = "customer")
     Optional<AccountEntity> findById(Long id);
 
-    /** Danh sách có lọc + phân trang: JOIN luôn khách hàng (tránh N+1), câu COUNT không JOIN. */
     @Override
     @EntityGraph(attributePaths = "customer")
     Page<AccountEntity> findAll(Specification<AccountEntity> spec, Pageable pageable);

@@ -14,7 +14,10 @@ import com.site.corebanking.core.security.AuthProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/** Tạo admin đầu tiên từ ADMIN_USERNAME / ADMIN_PASSWORD khi bảng admins còn trống. */
+/**
+ * Tạo admin đầu tiên từ ADMIN_USERNAME / ADMIN_PASSWORD khi bảng admins còn
+ * trống.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
