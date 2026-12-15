@@ -14,18 +14,20 @@ import com.site.corebanking.core.utils.GenericSpecification;
 import com.site.corebanking.core.utils.SearchCriteria;
 
 /**
- * Ghép điều kiện lọc động (nối bằng AND) cho mọi entity, dùng chung cho các *Specifications của từng module.
- * Điều kiện có giá trị rỗng (null, chuỗi trắng, collection rỗng) bị bỏ qua, nên truyền thẳng được các tham số
- * tùy chọn của query object. key là tên field của entity, field lồng viết qua dấu chấm ("province.region").
+ * Ghép điều kiện lọc động (nối bằng AND) cho mọi entity, dùng chung cho các
+ * *Specifications của từng module.
+ * Điều kiện có giá trị rỗng (null, chuỗi trắng, collection rỗng) bị bỏ qua, nên
+ * truyền thẳng được các tham số
+ * tùy chọn của query object. key là tên field của entity, field lồng viết qua
+ * dấu chấm ("province.region").
  *
- * <pre>
  * SpecificationBuilder.&lt;CustomerEntity&gt;builder()
- *         .equal("deleted", false)
- *         .likeAny(query.keyword(), "fullName", "email", "phone")
- *         .betweenDates("createdAt", query.createdFrom(), query.createdTo())
- *         .anyOf(or -&gt; or.equal("province.code", "01").in("province.code", otherCodes))
- *         .build();
- * </pre>
+ * .equal("deleted", false)
+ * .likeAny(query.keyword(), "fullName", "email", "phone")
+ * .betweenDates("createdAt", query.createdFrom(), query.createdTo())
+ * .anyOf(or -&gt; or.equal("province.code", "01").in("province.code",
+ * otherCodes))
+ * .build();
  */
 public final class SpecificationBuilder<T> {
 
@@ -39,7 +41,8 @@ public final class SpecificationBuilder<T> {
     }
 
     /**
-     * Điều kiện tổng quát, các hàm tiện ích bên dưới đều đi qua đây. Toán tử cần giá trị mà giá trị rỗng thì bỏ
+     * Điều kiện tổng quát, các hàm tiện ích bên dưới đều đi qua đây. Toán tử cần
+     * giá trị mà giá trị rỗng thì bỏ
      * qua điều kiện; chuỗi được trim trước khi so sánh.
      */
     public SpecificationBuilder<T> where(String key, SearchOperationEnum operation, Object value) {
@@ -81,14 +84,18 @@ public final class SpecificationBuilder<T> {
     }
 
     /**
-     * Cột thời gian nằm trong các ngày [from, to], tính trọn ngày to: from 00:00 <= key < (to + 1 ngày) 00:00.
+     * Cột thời gian nằm trong các ngày [from, to], tính trọn ngày to: from 00:00 <=
+     * key < (to + 1 ngày) 00:00.
      * Mỗi cận có thể null (bỏ qua cận đó).
      */
     public SpecificationBuilder<T> betweenDates(String key, LocalDate from, LocalDate to) {
         return gte(key, startOfDay(from)).lt(key, startOfDay(to == null ? null : to.plusDays(1)));
     }
 
-    /** Chứa chuỗi, không phân biệt hoa thường: lower(key) LIKE '%value%'; "%" và "_" được hiểu là ký tự thường. */
+    /**
+     * Chứa chuỗi, không phân biệt hoa thường: lower(key) LIKE '%value%'; "%" và "_"
+     * được hiểu là ký tự thường.
+     */
     public SpecificationBuilder<T> like(String key, String value) {
         return where(key, SearchOperationEnum.LIKE, value);
     }
@@ -123,7 +130,8 @@ public final class SpecificationBuilder<T> {
     }
 
     /**
-     * Nhóm OR: ít nhất 1 điều kiện trong nhóm đúng. Nhóm dùng được mọi toán tử ở trên; nhóm không còn điều kiện
+     * Nhóm OR: ít nhất 1 điều kiện trong nhóm đúng. Nhóm dùng được mọi toán tử ở
+     * trên; nhóm không còn điều kiện
      * nào (mọi giá trị rỗng) thì bỏ qua cả nhóm.
      */
     public SpecificationBuilder<T> anyOf(Consumer<SpecificationBuilder<T>> group) {
@@ -135,7 +143,10 @@ public final class SpecificationBuilder<T> {
         return this;
     }
 
-    /** Ghép thêm điều kiện tự viết (subquery, hàm SQL...) mà các toán tử trên không diễn tả được. */
+    /**
+     * Ghép thêm điều kiện tự viết (subquery, hàm SQL...) mà các toán tử trên không
+     * diễn tả được.
+     */
     public SpecificationBuilder<T> and(Specification<T> specification) {
         if (specification != null) {
             specifications.add(specification);

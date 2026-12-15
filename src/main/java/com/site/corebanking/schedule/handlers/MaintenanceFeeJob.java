@@ -3,17 +3,16 @@ package com.site.corebanking.schedule.handlers;
 import java.math.BigDecimal;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.site.corebanking.core.enums.AccountStatusEnum;
 import com.site.corebanking.core.repositories.AccountRepository;
+import com.site.corebanking.core.services.TransactionFreeService;
 import com.site.corebanking.payment.services.TransactionService;
 
 import lombok.extern.slf4j.Slf4j;
 
-/** Trừ phí duy trì hàng tháng của mọi tài khoản ACTIVE. */
 @Slf4j
 @Component
 public class MaintenanceFeeJob {
@@ -22,11 +21,10 @@ public class MaintenanceFeeJob {
     private final TransactionService transactionService;
     private final BigDecimal amount;
 
-    public MaintenanceFeeJob(AccountRepository accountRepository, TransactionService transactionService,
-            @Value("${app.maintenance-fee.amount}") BigDecimal amount) {
+    public MaintenanceFeeJob(AccountRepository accountRepository, TransactionService transactionService) {
         this.accountRepository = accountRepository;
         this.transactionService = transactionService;
-        this.amount = amount;
+        this.amount = TransactionFreeService.getMaintenaneFree();
     }
 
     @Scheduled(cron = "${app.maintenance-fee.cron}")

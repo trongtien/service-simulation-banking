@@ -29,12 +29,12 @@ import com.site.corebanking.core.exception.UnprocessableEntityException;
 import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.TransactionRepository;
 import com.site.corebanking.core.repositories.TransferRepository;
+import com.site.corebanking.core.services.TransactionFreeService;
 import com.site.corebanking.payment.constants.MessageErrorTransaction;
 import com.site.corebanking.payment.dto.requests.TransferRequest;
 import com.site.corebanking.payment.dto.responses.TransferResponse;
 import com.site.corebanking.payment.mapper.TransactionMapper;
 import com.site.corebanking.payment.mapper.TransferMapper;
-import com.site.corebanking.payment.policies.TransactionFeePolicy;
 import com.site.corebanking.payment.services.impl.TransferServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,7 +53,7 @@ class TransferServiceTest {
     @BeforeEach
     void setUp() {
         AccountLedger ledger = new AccountLedger(accountRepository, transactionRepository, new TransactionMapper(),
-                new TransactionFeePolicy());
+                new TransactionFreeService());
         transferService = new TransferServiceImpl(transferRepository, ledger, new TransferMapper());
     }
 

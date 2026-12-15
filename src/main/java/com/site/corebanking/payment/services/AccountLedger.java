@@ -12,9 +12,9 @@ import com.site.corebanking.core.exception.ResourceNotFoundException;
 import com.site.corebanking.core.exception.UnprocessableEntityException;
 import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.TransactionRepository;
+import com.site.corebanking.core.services.TransactionFreeService;
 import com.site.corebanking.payment.constants.MessageErrorTransaction;
 import com.site.corebanking.payment.mapper.TransactionMapper;
-import com.site.corebanking.payment.policies.TransactionFeePolicy;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,7 +29,7 @@ public class AccountLedger {
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final TransactionMapper transactionMapper;
-    private final TransactionFeePolicy feePolicy;
+    private final TransactionFreeService transactionFreeService;
 
     public record AccountPair(AccountEntity source, AccountEntity destination) {
     }
@@ -71,16 +71,16 @@ public class AccountLedger {
             throw new UnprocessableEntityException(MessageErrorTransaction.EXCEEDS_TRANSACTION_LIMIT);
         }
 
-        BigDecimal fee = feePolicy.feeFor(type, amount);
+        BigDecimal numAmountfee = transactionFreeService.feeFor(type, amount);
         BigDecimal signedAmount = type.isCredit() ? amount : amount.negate();
-        BigDecimal newBalance = account.getBalance().add(signedAmount).subtract(fee);
+        BigDecimal newBalance = account.getBalance().add(signedAmount).subtract(numAmountfee);
         if (newBalance.signum() < 0) {
             throw new UnprocessableEntityException(MessageErrorTransaction.INSUFFICIENT_BALANCE);
         }
 
         account.setBalance(newBalance);
         TransactionEntity result = transactionRepository
-                .save(transactionMapper.toEntity(account, type, amount, fee, location));
+                .save(transactionMapper.toEntity(account, type, amount, numAmountfee, location));
 
         return result;
     }

@@ -26,13 +26,13 @@ import com.site.corebanking.core.exception.ResourceNotFoundException;
 import com.site.corebanking.core.exception.UnprocessableEntityException;
 import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.TransactionRepository;
+import com.site.corebanking.core.services.TransactionFreeService;
 import com.site.corebanking.core.utils.CommonPaginationQuery;
 import com.site.corebanking.payment.constants.MessageErrorTransaction;
 import com.site.corebanking.payment.dto.query.TransactionSearchQuery;
 import com.site.corebanking.payment.dto.requests.CashTransactionRequest;
 import com.site.corebanking.payment.dto.responses.TransactionResponse;
 import com.site.corebanking.payment.mapper.TransactionMapper;
-import com.site.corebanking.payment.policies.TransactionFeePolicy;
 import com.site.corebanking.payment.services.impl.TransactionServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -50,7 +50,7 @@ class TransactionServiceTest {
     @BeforeEach
     void setUp() {
         AccountLedger ledger = new AccountLedger(accountRepository, transactionRepository, transactionMapper,
-                new TransactionFeePolicy());
+                new TransactionFreeService());
         transactionService = new TransactionServiceImpl(transactionRepository, ledger, transactionMapper);
     }
 
