@@ -18,6 +18,5 @@ CREATE TABLE alerts (
     CONSTRAINT ck_alerts_status CHECK (alert_status IN ('PENDING', 'RESOLVED'))
 );
 CREATE INDEX idx_alerts_status ON alerts (alert_status, id);
-CREATE INDEX idx_alerts_status ON alerts (alert_status, id);
 CREATE INDEX idx_alerts_account_id ON alerts (account_id, id);
 CREATE INDEX idx_transaction_account_time ON transaction (account_id, transaction_time);
