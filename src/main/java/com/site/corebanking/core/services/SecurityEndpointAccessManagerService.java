@@ -1,6 +1,7 @@
 package com.site.corebanking.core.services;
 
 import java.lang.reflect.AnnotatedElement;
+import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.function.Supplier;
 
@@ -43,6 +44,11 @@ public class SecurityEndpointAccessManagerService implements AuthorizationManage
         return accessOf(request).isPublic();
     }
 
+    public static boolean canAccess(Method method, RoleEnum role) {
+        Access access = accessOf(method, method.getDeclaringClass());
+        return access.isPublic() || Arrays.asList(access.roles()).contains(role);
+    }
+
     @Override
     public AuthorizationResult authorize(Supplier<? extends Authentication> authentication,
             RequestAuthorizationContext context) {
@@ -58,9 +64,13 @@ public class SecurityEndpointAccessManagerService implements AuthorizationManage
         if (handler == null) {
             return ADMIN_ONLY;
         }
-        Access access = read(handler.getMethod());
+        return accessOf(handler.getMethod(), handler.getBeanType());
+    }
+
+    private static Access accessOf(Method method, Class<?> controller) {
+        Access access = read(method);
         if (access == null) {
-            access = read(handler.getBeanType());
+            access = read(controller);
         }
         return access != null ? access : ADMIN_ONLY;
     }

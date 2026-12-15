@@ -3,7 +3,9 @@ package com.site.corebanking.core.config;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.util.StringUtils;
+
+import com.site.corebanking.core.enums.RoleEnum;
+import com.site.corebanking.core.services.SecurityEndpointAccessManagerService;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -15,10 +17,9 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 public class OpenApiConfig {
 
     private static final String BEARER_AUTH = "bearerAuth";
-    private static final String[] USER_ONLY_PATHS = {
-            "/auth/register", "/auth/login", "/auth/refresh", "/auth/logout",
-            "/accounts/*/lock", "/accounts/*/unlock" };
-    private static final String[] SHARED_PATHS = { "/auth/me", "/provinces" };
+    // API public không gắn role, nên phải chia nhóm theo URL
+    private static final String[] USER_PUBLIC_PATHS = { "/auth/register", "/auth/login", "/auth/refresh" };
+    private static final String ADMIN_AUTH_PATHS = "/auth/admin/**";
 
     @Bean
     public OpenAPI coreBankingOpenAPI() {
@@ -39,7 +40,8 @@ public class OpenApiConfig {
         return GroupedOpenApi.builder()
                 .group("user")
                 .displayName("User - Khách hàng")
-                .pathsToMatch(StringUtils.concatenateStringArrays(USER_ONLY_PATHS, SHARED_PATHS))
+                .pathsToExclude(ADMIN_AUTH_PATHS)
+                .addOpenApiMethodFilter(method -> SecurityEndpointAccessManagerService.canAccess(method, RoleEnum.USER))
                 .build();
     }
 
@@ -48,7 +50,8 @@ public class OpenApiConfig {
         return GroupedOpenApi.builder()
                 .group("admin")
                 .displayName("Admin - Quản trị")
-                .pathsToExclude(USER_ONLY_PATHS)
+                .pathsToExclude(USER_PUBLIC_PATHS)
+                .addOpenApiMethodFilter(method -> SecurityEndpointAccessManagerService.canAccess(method, RoleEnum.ADMIN))
                 .build();
     }
 }

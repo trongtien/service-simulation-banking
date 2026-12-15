@@ -7,6 +7,7 @@ import com.site.corebanking.core.entities.TransactionEntity;
 import com.site.corebanking.core.enums.TransactionTypeEnum;
 import com.site.corebanking.core.exception.BusinessException;
 import com.site.corebanking.core.exception.ResourceNotFoundException;
+import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.TransferRepository;
 import com.site.corebanking.payment.constants.MessageErrorTransaction;
 import com.site.corebanking.payment.dto.requests.TransferRequest;
@@ -23,16 +24,22 @@ import lombok.RequiredArgsConstructor;
 public class TransferServiceImpl implements TransferService {
 
     private final TransferRepository transferRepository;
+    private final AccountRepository accountRepository;
     private final AccountLedger ledger;
     private final TransferMapper transferMapper;
 
     @Override
     @Transactional
-    public TransferResponse transfer(TransferRequest request) {
+    public TransferResponse transfer(TransferRequest request, String ownerCusNo) {
         Long fromId = request.fromAccountId();
         Long toId = request.toAccountId();
         if (fromId.equals(toId)) {
             throw new BusinessException(MessageErrorTransaction.SAME_ACCOUNT_TRANSFER);
+        }
+
+        // Trước khi khóa: không khóa và không báo trạng thái tài khoản của người khác
+        if (!isOwner(fromId, ownerCusNo)) {
+            throw new ResourceNotFoundException(MessageErrorTransaction.SOURCE_ACCOUNT_NOT_FOUND);
         }
 
         AccountPair accounts = ledger.lockPair(fromId, toId);
@@ -51,9 +58,14 @@ public class TransferServiceImpl implements TransferService {
 
     @Override
     @Transactional(readOnly = true)
-    public TransferResponse getById(Long transferId) {
+    public TransferResponse getById(Long transferId, String ownerCusNo) {
         return transferRepository.findById(transferId)
+                .filter(transfer -> isOwner(transfer.getFromAccountId(), ownerCusNo))
                 .map(transferMapper::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException(MessageErrorTransaction.TRANSFER_NOT_FOUND));
+    }
+
+    private boolean isOwner(Long accountId, String ownerCusNo) {
+        return ownerCusNo == null || accountRepository.existsByIdAndCustomerCusNo(accountId, ownerCusNo);
     }
 }

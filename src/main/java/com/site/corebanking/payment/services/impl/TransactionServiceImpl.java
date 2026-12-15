@@ -46,14 +46,14 @@ public class TransactionServiceImpl implements TransactionService {
 
     @Override
     @Transactional
-    public TransactionResponse deposit(CashTransactionRequest request) {
-        return post(request, TransactionTypeEnum.DEPOSIT);
+    public TransactionResponse deposit(CashTransactionRequest request, String ownerCusNo) {
+        return post(request, TransactionTypeEnum.DEPOSIT, ownerCusNo);
     }
 
     @Override
     @Transactional
-    public TransactionResponse withdraw(CashTransactionRequest request) {
-        return post(request, TransactionTypeEnum.WITHDRAW);
+    public TransactionResponse withdraw(CashTransactionRequest request, String ownerCusNo) {
+        return post(request, TransactionTypeEnum.WITHDRAW, ownerCusNo);
     }
 
     // Kiểm tra sau khi đã khóa tài khoản: job chạy trùng trên nhiều instance cũng
@@ -74,20 +74,23 @@ public class TransactionServiceImpl implements TransactionService {
 
     @Override
     @Transactional(readOnly = true)
-    public TransactionResponse getById(Long transactionId) {
+    public TransactionResponse getById(Long transactionId, String ownerCusNo) {
         return transactionRepository.findById(transactionId)
+                .filter(transaction -> isOwner(transaction.getAccount(), ownerCusNo))
                 .map(transactionMapper::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException(MessageErrorTransaction.NOT_FOUND_ID));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<TransactionResponse> getAll(TransactionSearchQuery query, CommonPaginationQuery pagination) {
+    public PageResponse<TransactionResponse> getAll(TransactionSearchQuery query, CommonPaginationQuery pagination,
+            String ownerCusNo) {
         RangeValidator.requireOrdered(query.minAmount(), query.maxAmount(),
                 MessageErrorTransaction.INVALID_AMOUNT_RANGE);
         RangeValidator.requireOrdered(query.fromDate(), query.toDate(), MessageErrorTransaction.INVALID_DATE_RANGE);
 
         Specification<TransactionEntity> filter = SpecificationBuilder.<TransactionEntity>builder()
+                .equal("account.customer.cusNo", ownerCusNo)
                 .equal("account.id", query.accountId())
                 .equal("transactionType", query.transactionType())
                 .between("amount", query.minAmount(), query.maxAmount())
@@ -99,8 +102,15 @@ public class TransactionServiceImpl implements TransactionService {
                 .map(transactionMapper::toResponse));
     }
 
-    private TransactionResponse post(CashTransactionRequest request, TransactionTypeEnum type) {
+    private TransactionResponse post(CashTransactionRequest request, TransactionTypeEnum type, String ownerCusNo) {
         AccountEntity account = ledger.lock(request.accountId(), MessageErrorTransaction.ACCOUNT_NOT_FOUND);
+        if (!isOwner(account, ownerCusNo)) {
+            throw new ResourceNotFoundException(MessageErrorTransaction.ACCOUNT_NOT_FOUND);
+        }
         return transactionMapper.toResponse(ledger.post(account, type, request.amount(), request.location()));
+    }
+
+    private static boolean isOwner(AccountEntity account, String ownerCusNo) {
+        return ownerCusNo == null || ownerCusNo.equals(account.getCustomer().getCusNo());
     }
 }

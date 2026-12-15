@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +14,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -51,6 +53,7 @@ import com.site.corebanking.core.entities.AdminEntity;
 import com.site.corebanking.core.repositories.AdminRepository;
 import com.site.corebanking.core.security.AccessTokenIssuer;
 import com.site.corebanking.core.services.RedisTemplateService;
+import com.site.corebanking.payment.constants.MessageErrorTransaction;
 
 /**
  * Đi qua filter chain thật với token thật, khác các API test khác (mặc định có
@@ -199,15 +202,105 @@ class AuthApiTest {
         Customer customer = registeredCustomer();
         String token = accessToken(body(login(customer.username(), PASSWORD)));
 
-        for (String url : List.of("/customers", "/accounts", "/transactions",
+        for (String url : List.of("/customers", "/accounts", "/accounts/1/status-history",
                 "/statistics/total-account-transaction-by-tier", "/statistics/total-customer-by-province")) {
             mockMvc.perform(bearer(get(url), token)).andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.status").value(403))
                     .andExpect(jsonPath("$.message").value(MessageResponseCommon.RESPONSE_FORBIDDEN))
                     .andExpect(jsonPath("$.path").value(url));
         }
-        mockMvc.perform(bearer(json(post("/transactions/withdraw"), "{}"), token)).andExpect(status().isForbidden());
+        mockMvc.perform(bearer(json(post("/accounts"), "{}"), token)).andExpect(status().isForbidden());
+        mockMvc.perform(bearer(json(put("/accounts/1"), "{}"), token)).andExpect(status().isForbidden());
+        mockMvc.perform(bearer(delete("/accounts/1"), token)).andExpect(status().isForbidden());
         mockMvc.perform(bearer(get("/provinces"), token)).andExpect(status().isOk());
+    }
+
+    @Test
+    void user_only_reads_own_accounts_and_transactions() throws Exception {
+        Customer mine = registeredCustomer();
+        Customer other = registeredCustomer();
+        long myAccount = openAccount(mine);
+        long otherAccount = openAccount(other);
+        long myTransaction = deposit(myAccount);
+        long otherTransaction = deposit(otherAccount);
+        String token = accessToken(body(login(mine.username(), PASSWORD)));
+
+        expectOnlyItem(get("/transactions"), token, myTransaction);
+        mockMvc.perform(bearer(get("/accounts/{id}", myAccount), token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cusNo").value(mine.cusNo()));
+        mockMvc.perform(bearer(get("/transactions/{id}", myTransaction), token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.accountId").value(myAccount));
+
+        // Dữ liệu của người khác: xem theo id thì 404, lọc theo người khác thì danh sách rỗng
+        mockMvc.perform(bearer(get("/accounts/{id}", otherAccount), token)).andExpect(status().isNotFound());
+        mockMvc.perform(bearer(get("/transactions/{id}", otherTransaction), token)).andExpect(status().isNotFound());
+        mockMvc.perform(bearer(get("/transactions").param("accountId", String.valueOf(otherAccount)), token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+
+        // ADMIN vẫn xem được của mọi khách hàng
+        mockMvc.perform(bearer(get("/accounts/{id}", otherAccount), adminToken())).andExpect(status().isOk());
+        mockMvc.perform(bearer(get("/transactions/{id}", otherTransaction), adminToken())).andExpect(status().isOk());
+    }
+
+    @Test
+    void user_only_deposits_and_withdraws_on_own_account() throws Exception {
+        Customer mine = registeredCustomer();
+        long myAccount = openAccount(mine);
+        long otherAccount = openAccount(registeredCustomer());
+        deposit(otherAccount);
+        String token = accessToken(body(login(mine.username(), PASSWORD)));
+
+        mockMvc.perform(bearer(cash("deposit", myAccount), token)).andExpect(status().isCreated());
+        mockMvc.perform(bearer(cash("deposit", myAccount), token)).andExpect(status().isCreated());
+        mockMvc.perform(bearer(cash("withdraw", myAccount), token)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fee").value(0.1));
+        mockMvc.perform(bearer(get("/accounts/{id}", myAccount), token)).andExpect(jsonPath("$.balance").value(99.9));
+
+        for (String action : List.of("deposit", "withdraw")) {
+            mockMvc.perform(bearer(cash(action, otherAccount), token)).andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.message").value(MessageErrorTransaction.ACCOUNT_NOT_FOUND));
+        }
+        mockMvc.perform(bearer(get("/accounts/{id}", otherAccount), adminToken()))
+                .andExpect(jsonPath("$.balance").value(100.0));
+    }
+
+    @Test
+    void user_only_transfers_from_own_account() throws Exception {
+        Customer mine = registeredCustomer();
+        Customer other = registeredCustomer();
+        long myAccount = openAccount(mine);
+        long otherAccount = openAccount(other);
+        deposit(myAccount);
+        deposit(otherAccount);
+        String token = accessToken(body(login(mine.username(), PASSWORD)));
+        String otherToken = accessToken(body(login(other.username(), PASSWORD)));
+
+        // Lấy tiền từ tài khoản của người khác: 404 và số dư không đổi
+        mockMvc.perform(bearer(transfer(otherAccount, myAccount), token)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(MessageErrorTransaction.SOURCE_ACCOUNT_NOT_FOUND));
+        mockMvc.perform(bearer(get("/accounts/{id}", otherAccount), otherToken))
+                .andExpect(jsonPath("$.balance").value(100.0));
+
+        String created = body(mockMvc.perform(bearer(transfer(myAccount, otherAccount), token))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.fromAccountId").value(myAccount)));
+        mockMvc.perform(bearer(get("/accounts/{id}", otherAccount), otherToken))
+                .andExpect(jsonPath("$.balance").value(110.0));
+
+        // Bên nhận xem tiền vào qua lịch sử giao dịch, không xem được lệnh của bên chuyển
+        long transferId = JsonPath.<Number>read(created, "$.id").longValue();
+        mockMvc.perform(bearer(get("/transactions/transfer/{id}", transferId), token)).andExpect(status().isOk());
+        mockMvc.perform(bearer(get("/transactions/transfer/{id}", transferId), otherToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(bearer(get("/transactions/transfer/{id}", transferId), adminToken()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void admin_cannot_use_customer_lock() throws Exception {
+        String body = """
+                {"reason": "Nghi ngờ gian lận"}""";
+        mockMvc.perform(bearer(json(post("/accounts/1/lock"), body), adminToken())).andExpect(status().isForbidden());
+        mockMvc.perform(bearer(json(post("/accounts/1/unlock"), body), adminToken())).andExpect(status().isForbidden());
     }
 
     @Test
@@ -387,18 +480,59 @@ class AuthApiTest {
 
     @Test
     void swagger_separates_user_and_admin_apis() throws Exception {
-        assertThat(documentedPaths("user")).containsExactlyInAnyOrder("/auth/register", "/auth/login",
-                "/auth/refresh", "/auth/logout", "/auth/me", "/provinces", "/accounts/{id}/lock", "/accounts/{id}/unlock");
-        assertThat(documentedPaths("admin"))
-                .contains("/auth/admin/login", "/auth/admin/refresh", "/auth/admin/logout", "/auth/me", "/provinces",
-                        "/customers", "/accounts", "/transactions", "/reports/financial/export")
-                .doesNotContain("/auth/register", "/auth/login", "/auth/refresh", "/auth/logout",
-                        "/accounts/{id}/lock", "/accounts/{id}/unlock");
+        assertThat(documentedApis("user")).containsExactlyInAnyOrder("POST /auth/register", "POST /auth/login",
+                "POST /auth/refresh", "POST /auth/logout", "GET /auth/me", "GET /provinces",
+                "GET /accounts/{id}", "POST /accounts/{id}/lock", "POST /accounts/{id}/unlock",
+                "GET /transactions", "GET /transactions/{id}", "POST /transactions/deposit",
+                "POST /transactions/withdraw", "POST /transactions/transfer", "GET /transactions/transfer/{id}");
+        assertThat(documentedApis("admin"))
+                .contains("POST /auth/admin/login", "POST /auth/admin/refresh", "POST /auth/admin/logout",
+                        "GET /auth/me", "GET /provinces", "GET /customers", "GET /accounts", "POST /accounts",
+                        "GET /transactions", "POST /transactions/deposit", "POST /transactions/withdraw",
+                        "POST /transactions/transfer", "GET /reports/financial/export")
+                .doesNotContain("POST /auth/register", "POST /auth/login", "POST /auth/refresh", "POST /auth/logout",
+                        "POST /accounts/{id}/lock", "POST /accounts/{id}/unlock");
     }
 
-    private Set<String> documentedPaths(String group) throws Exception {
+    /** Dạng "GET /accounts". */
+    private Set<String> documentedApis(String group) throws Exception {
         String docs = body(mockMvc.perform(get("/v3/api-docs/{group}", group)).andExpect(status().isOk()));
-        return JsonPath.<Map<String, Object>>read(docs, "$.paths").keySet();
+        Set<String> apis = new HashSet<>();
+        JsonPath.<Map<String, Map<String, Object>>>read(docs, "$.paths").forEach((path, methods) -> methods.keySet()
+                .forEach(method -> apis.add(method.toUpperCase() + " " + path)));
+        return apis;
+    }
+
+    private void expectOnlyItem(MockHttpServletRequestBuilder request, String token, long id) throws Exception {
+        mockMvc.perform(bearer(request, token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(id));
+    }
+
+    private long openAccount(Customer customer) throws Exception {
+        return createdId(json(post("/accounts"), """
+                {"cusNo": "%s", "transactionLimit": 1000}""".formatted(customer.cusNo())));
+    }
+
+    private long deposit(long accountId) throws Exception {
+        return createdId(cash("deposit", accountId));
+    }
+
+    /** action: deposit hoặc withdraw. */
+    private static MockHttpServletRequestBuilder cash(String action, long accountId) {
+        return json(post("/transactions/" + action), """
+                {"accountId": %d, "amount": 100, "location": "HCM"}""".formatted(accountId));
+    }
+
+    private static MockHttpServletRequestBuilder transfer(long fromAccountId, long toAccountId) {
+        return json(post("/transactions/transfer"), """
+                {"fromAccountId": %d, "toAccountId": %d, "amount": 10, "location": "Mobile banking"}"""
+                .formatted(fromAccountId, toAccountId));
+    }
+
+    private long createdId(MockHttpServletRequestBuilder request) throws Exception {
+        String created = body(mockMvc.perform(bearer(request, adminToken())).andExpect(status().isCreated()));
+        return JsonPath.<Number>read(created, "$.id").longValue();
     }
 
     private void expectUnauthorized(MockHttpServletRequestBuilder request) throws Exception {

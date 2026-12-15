@@ -105,8 +105,10 @@ Khi app đang chạy, Swagger UI ở `http://localhost:8080/swagger-ui.html`, g�
 
 | Nhóm | Gồm | OpenAPI JSON |
 |---|---|---|
-| User - Khách hàng | Đăng ký, đăng nhập, refresh, đăng xuất của khách hàng, `/auth/me`, `/provinces` | `/v3/api-docs/user` |
+| User - Khách hàng | Đăng ký, đăng nhập, refresh, đăng xuất của khách hàng, `/auth/me`, `/provinces`, xem tài khoản và giao dịch của mình, nộp, rút, chuyển khoản trên tài khoản của mình, khóa và mở khóa tài khoản của mình | `/v3/api-docs/user` |
 | Admin - Quản trị | `/auth/admin/*`, `/auth/me` và mọi API nghiệp vụ | `/v3/api-docs/admin` |
+
+Mỗi nhóm chỉ hiện API mà role đó gọi được. Swagger đọc chung annotation phân quyền trên controller (xem [Cách kiểm tra quyền](#cách-kiểm-tra-quyền)), nên đổi quyền thì Swagger tự đổi theo.
 
 ### Quy ước chung
 
@@ -125,11 +127,18 @@ Gửi access token ở header của mỗi request: `Authorization: Bearer <acces
 | Ai gọi được | Endpoint |
 |---|---|
 | Không cần đăng nhập | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/admin/login`, `/auth/admin/refresh`, Swagger UI, `/actuator/health` |
-| `USER` (khách hàng) và `ADMIN` | `GET /auth/me`, `GET /provinces` |
+| `USER` (khách hàng) và `ADMIN` | `GET /auth/me`, `GET /provinces`, `GET /accounts/{id}`, `GET /transactions`, `GET /transactions/{id}`, `POST /transactions/deposit`, `POST /transactions/withdraw`, `POST /transactions/transfer`, `GET /transactions/transfer/{id}` |
 | Chỉ `USER` | `POST /auth/logout`, `POST /accounts/{id}/lock`, `POST /accounts/{id}/unlock` |
 | Chỉ `ADMIN` | `POST /auth/admin/logout` và mọi endpoint còn lại |
 
-Trừ khóa và mở khóa tài khoản, các API nghiệp vụ chưa kiểm tra tài khoản có thuộc về người gọi hay không, nên chưa mở cho `USER`.
+`USER` chỉ xem được tài khoản và giao dịch **của chính mình**, và chỉ nộp, rút, chuyển khoản được **trên tài khoản của mình**. `ADMIN` không bị giới hạn. Với `USER`:
+
+- Xem theo id của người khác: trả `404` như id không tồn tại.
+- `GET /transactions`: chỉ trả giao dịch của mình. Lọc theo `accountId` của người khác thì danh sách rỗng.
+- Nộp, rút tiền trên tài khoản của người khác: trả `404 Account ID not found`.
+- Chuyển khoản từ tài khoản của người khác: trả `404 Source account not found`.
+
+Đề bài quy định khách hàng chỉ được xem; nộp, rút, chuyển khoản là phần mở rộng thêm để mô phỏng ATM và mobile banking. App không nối với ATM hay cổng thanh toán, nên lệnh nộp tiền của `USER` được ghi ngay mà không xác nhận tiền đã nhận. Hệ thống thật phải có bước xác nhận này. Khách hàng của người gọi được xác định ở `core/services/DataScopeService`, lấy từ access token, không lấy từ tham số của request.
 
 #### Cách kiểm tra quyền
 
@@ -689,7 +698,7 @@ Response `201`:
 
 #### `GET /transactions/transfer/{id}`: xem lệnh chuyển khoản
 
-Trả lệnh chuyển khoản theo cùng định dạng như response khi tạo. Không tìm thấy: `404 Transfer ID not found`.
+Trả lệnh chuyển khoản theo cùng định dạng như response khi tạo. `USER` chỉ xem được lệnh chuyển từ tài khoản của mình; bên nhận xem tiền vào qua `GET /transactions`. Không tìm thấy: `404 Transfer ID not found`.
 
 #### `GET /transactions/{id}`: xem giao dịch
 

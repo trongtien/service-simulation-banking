@@ -61,7 +61,7 @@ class TransactionServiceTest {
         lockReturns(account);
         saveReturnsArgument();
 
-        TransactionResponse result = transactionService.deposit(cash(1L, "50.50"));
+        TransactionResponse result = transactionService.deposit(cash(1L, "50.50"), null);
 
         assertThat(account.getBalance()).isEqualByComparingTo("150.50");
         assertThat(result.getTransactionType()).isEqualTo(TransactionTypeEnum.DEPOSIT);
@@ -76,7 +76,7 @@ class TransactionServiceTest {
         lockReturns(account);
 
         UnprocessableEntityException ex = assertThrows(UnprocessableEntityException.class,
-                () -> transactionService.deposit(cash(1L, "10")));
+                () -> transactionService.deposit(cash(1L, "10"), null));
 
         assertEquals(MessageErrorTransaction.ACCOUNT_NOT_ACTIVE, ex.getMessage());
         verify(transactionRepository, never()).save(any());
@@ -87,7 +87,7 @@ class TransactionServiceTest {
         when(accountRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
-                () -> transactionService.deposit(cash(99L, "10")));
+                () -> transactionService.deposit(cash(99L, "10"), null));
 
         assertEquals(MessageErrorTransaction.ACCOUNT_NOT_FOUND, ex.getMessage());
     }
@@ -98,7 +98,7 @@ class TransactionServiceTest {
         lockReturns(account);
         saveReturnsArgument();
 
-        TransactionResponse result = transactionService.withdraw(cash(1L, "500.00"));
+        TransactionResponse result = transactionService.withdraw(cash(1L, "500.00"), null);
 
         // phí rút 0.1% * 500 = 0.50
         assertThat(result.getFee()).isEqualByComparingTo("0.50");
@@ -111,7 +111,7 @@ class TransactionServiceTest {
         lockReturns(account);
 
         UnprocessableEntityException ex = assertThrows(UnprocessableEntityException.class,
-                () -> transactionService.withdraw(cash(1L, "1000.00")));
+                () -> transactionService.withdraw(cash(1L, "1000.00"), null));
 
         assertEquals(MessageErrorTransaction.INSUFFICIENT_BALANCE, ex.getMessage());
         assertThat(account.getBalance()).isEqualByComparingTo("1000.00");
@@ -124,7 +124,7 @@ class TransactionServiceTest {
         lockReturns(account);
 
         UnprocessableEntityException ex = assertThrows(UnprocessableEntityException.class,
-                () -> transactionService.withdraw(cash(1L, "1000.01")));
+                () -> transactionService.withdraw(cash(1L, "1000.01"), null));
 
         assertEquals(MessageErrorTransaction.EXCEEDS_TRANSACTION_LIMIT, ex.getMessage());
         assertThat(account.getBalance()).isEqualByComparingTo("10000");
@@ -136,7 +136,7 @@ class TransactionServiceTest {
         lockReturns(account);
         saveReturnsArgument();
 
-        transactionService.withdraw(cash(1L, "1000"));
+        transactionService.withdraw(cash(1L, "1000"), null);
 
         assertThat(account.getBalance()).isEqualByComparingTo("8999.00");
     }
@@ -146,7 +146,7 @@ class TransactionServiceTest {
         when(transactionRepository.findById(99L)).thenReturn(Optional.empty());
 
         ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
-                () -> transactionService.getById(99L));
+                () -> transactionService.getById(99L, null));
 
         assertEquals(MessageErrorTransaction.NOT_FOUND_ID, ex.getMessage());
     }
@@ -158,7 +158,7 @@ class TransactionServiceTest {
         CommonPaginationQuery pagination = new CommonPaginationQuery(null, null);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> transactionService.getAll(query, pagination));
+                () -> transactionService.getAll(query, pagination, null));
 
         assertEquals(MessageErrorTransaction.INVALID_AMOUNT_RANGE, ex.getMessage());
     }

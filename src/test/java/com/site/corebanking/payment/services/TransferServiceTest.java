@@ -56,7 +56,7 @@ class TransferServiceTest {
                 new TransactionMapper(),
                 new TransactionFreeService(), event -> {
                 });
-        transferService = new TransferServiceImpl(transferRepository, ledger, new TransferMapper());
+        transferService = new TransferServiceImpl(transferRepository, accountRepository, ledger, new TransferMapper());
     }
 
     @Test
@@ -72,7 +72,7 @@ class TransferServiceTest {
             return transfer;
         });
 
-        TransferResponse result = transferService.transfer(transfer(1L, 2L, "200.00"));
+        TransferResponse result = transferService.transfer(transfer(1L, 2L, "200.00"), null);
 
         // phí chuyển 0.05% * 200 = 0.10, bên chuyển trả
         assertThat(source.getBalance()).isEqualByComparingTo("799.90");
@@ -86,7 +86,7 @@ class TransferServiceTest {
     @Test
     void transfer_to_same_account_is_bad_request() {
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> transferService.transfer(transfer(1L, 1L, "10")));
+                () -> transferService.transfer(transfer(1L, 1L, "10"), null));
 
         assertEquals(MessageErrorTransaction.SAME_ACCOUNT_TRANSFER, ex.getMessage());
         verifyNoInteractions(accountRepository, transactionRepository, transferRepository);
@@ -99,7 +99,7 @@ class TransferServiceTest {
         transactionSaveAssignsIds();
         when(transferRepository.save(any(TransferEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        transferService.transfer(transfer(5L, 3L, "10"));
+        transferService.transfer(transfer(5L, 3L, "10"), null);
 
         InOrder order = inOrder(accountRepository);
         order.verify(accountRepository).findByIdForUpdate(3L);
@@ -114,7 +114,7 @@ class TransferServiceTest {
 
         // số dư 100 < 100 + phí 0.05
         UnprocessableEntityException ex = assertThrows(UnprocessableEntityException.class,
-                () -> transferService.transfer(transfer(1L, 2L, "100")));
+                () -> transferService.transfer(transfer(1L, 2L, "100"), null));
 
         assertEquals(MessageErrorTransaction.INSUFFICIENT_BALANCE, ex.getMessage());
         assertThat(source.getBalance()).isEqualByComparingTo("100");
@@ -127,7 +127,7 @@ class TransferServiceTest {
         lockReturns(account(2L, "0", "1000"));
 
         UnprocessableEntityException ex = assertThrows(UnprocessableEntityException.class,
-                () -> transferService.transfer(transfer(1L, 2L, "1000.01")));
+                () -> transferService.transfer(transfer(1L, 2L, "1000.01"), null));
 
         assertEquals(MessageErrorTransaction.EXCEEDS_TRANSACTION_LIMIT, ex.getMessage());
         verifyNoInteractions(transactionRepository, transferRepository);
@@ -141,7 +141,7 @@ class TransferServiceTest {
         lockReturns(account(2L, "0", "1000"));
 
         UnprocessableEntityException ex = assertThrows(UnprocessableEntityException.class,
-                () -> transferService.transfer(transfer(1L, 2L, "10")));
+                () -> transferService.transfer(transfer(1L, 2L, "10"), null));
 
         assertEquals(MessageErrorTransaction.SOURCE_ACCOUNT_NOT_ACTIVE, ex.getMessage());
         verifyNoInteractions(transactionRepository, transferRepository);
@@ -156,7 +156,7 @@ class TransferServiceTest {
         lockReturns(destination);
 
         UnprocessableEntityException ex = assertThrows(UnprocessableEntityException.class,
-                () -> transferService.transfer(transfer(1L, 2L, "10")));
+                () -> transferService.transfer(transfer(1L, 2L, "10"), null));
 
         assertEquals(MessageErrorTransaction.DESTINATION_ACCOUNT_NOT_ACTIVE, ex.getMessage());
         assertThat(source.getBalance()).isEqualByComparingTo("1000");
@@ -168,7 +168,7 @@ class TransferServiceTest {
         when(accountRepository.findByIdForUpdate(1L)).thenReturn(Optional.empty());
 
         ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
-                () -> transferService.transfer(transfer(1L, 2L, "10")));
+                () -> transferService.transfer(transfer(1L, 2L, "10"), null));
 
         assertEquals(MessageErrorTransaction.SOURCE_ACCOUNT_NOT_FOUND, ex.getMessage());
     }
@@ -179,7 +179,7 @@ class TransferServiceTest {
         when(accountRepository.findByIdForUpdate(2L)).thenReturn(Optional.empty());
 
         ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
-                () -> transferService.transfer(transfer(1L, 2L, "10")));
+                () -> transferService.transfer(transfer(1L, 2L, "10"), null));
 
         assertEquals(MessageErrorTransaction.DESTINATION_ACCOUNT_NOT_FOUND, ex.getMessage());
         verifyNoInteractions(transactionRepository, transferRepository);
@@ -190,7 +190,7 @@ class TransferServiceTest {
         when(transferRepository.findById(99L)).thenReturn(Optional.empty());
 
         ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
-                () -> transferService.getById(99L));
+                () -> transferService.getById(99L, null));
 
         assertEquals(MessageErrorTransaction.TRANSFER_NOT_FOUND, ex.getMessage());
     }

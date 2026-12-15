@@ -59,8 +59,9 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional(readOnly = true)
-    public AccountResponse getById(Long accountId) {
+    public AccountResponse getById(Long accountId, String ownerCusNo) {
         return accountRepository.findById(accountId)
+                .filter(account -> ownerCusNo == null || ownerCusNo.equals(account.getCustomer().getCusNo()))
                 .map(accountMapper::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException(MessageErrorAccount.NOT_FOUND_ID));
     }
@@ -89,13 +90,15 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<AccountResponse> getAll(AccountSearchQuery query, CommonPaginationQuery pagination) {
+    public PageResponse<AccountResponse> getAll(AccountSearchQuery query, CommonPaginationQuery pagination,
+            String ownerCusNo) {
         RangeValidator.requireOrdered(query.minBalance(), query.maxBalance(),
                 MessageErrorAccount.INVALID_BALANCE_RANGE);
         RangeValidator.requireOrdered(query.createdFrom(), query.createdTo(),
                 MessageErrorAccount.INVALID_CREATED_RANGE);
 
         Specification<AccountEntity> filter = SpecificationBuilder.<AccountEntity>builder()
+                .equal("customer.cusNo", ownerCusNo)
                 .equal("customer.cusNo", query.cusNo())
                 .equal("accountStatus", query.accountStatus())
                 .between("balance", query.minBalance(), query.maxBalance())

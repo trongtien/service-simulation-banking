@@ -102,7 +102,7 @@ class AccountServiceTest {
         when(accountRepository.findById(99L)).thenReturn(Optional.empty());
 
         ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
-                () -> accountService.getById(99L));
+                () -> accountService.getById(99L, null));
 
         assertEquals(MessageErrorAccount.NOT_FOUND_ID, ex.getMessage());
     }
@@ -234,7 +234,8 @@ class AccountServiceTest {
                 null, null);
         CommonPaginationQuery pagination = new CommonPaginationQuery(null, null);
 
-        BusinessException ex = assertThrows(BusinessException.class, () -> accountService.getAll(query, pagination));
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> accountService.getAll(query, pagination, null));
 
         assertEquals(MessageErrorAccount.INVALID_BALANCE_RANGE, ex.getMessage());
     }

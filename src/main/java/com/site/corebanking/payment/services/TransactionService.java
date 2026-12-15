@@ -9,14 +9,18 @@ import com.site.corebanking.payment.dto.requests.CashTransactionRequest;
 import com.site.corebanking.payment.dto.responses.TransactionResponse;
 
 public interface TransactionService {
-    TransactionResponse deposit(CashTransactionRequest request);
+    /** ownerCusNo: chỉ nộp được vào tài khoản của khách hàng này, null là nộp được vào mọi tài khoản. */
+    TransactionResponse deposit(CashTransactionRequest request, String ownerCusNo);
 
-    TransactionResponse withdraw(CashTransactionRequest request);
+    /** ownerCusNo: chỉ rút được từ tài khoản của khách hàng này, null là rút được từ mọi tài khoản. */
+    TransactionResponse withdraw(CashTransactionRequest request, String ownerCusNo);
 
     /** Trừ phí duy trì của tháng này. Trả false nếu tháng này đã trừ rồi. */
     boolean chargeMaintenanceFee(Long accountId, BigDecimal amount);
 
-    TransactionResponse getById(Long transactionId);
+    TransactionResponse getById(Long transactionId, String ownerCusNo);
 
-    PageResponse<TransactionResponse> getAll(TransactionSearchQuery query, CommonPaginationQuery pagination);
+    /** ownerCusNo: chỉ lấy giao dịch của khách hàng này, null là lấy tất cả. */
+    PageResponse<TransactionResponse> getAll(TransactionSearchQuery query, CommonPaginationQuery pagination,
+            String ownerCusNo);
 }

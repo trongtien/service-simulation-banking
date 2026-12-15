@@ -41,6 +41,8 @@ public interface AccountRepository
     @Query("select a from AccountEntity a where a.id = :id")
     Optional<AccountEntity> findByIdForUpdate(@Param("id") Long id);
 
+    boolean existsByIdAndCustomerCusNo(Long id, String cusNo);
+
     boolean existsByCustomerCusNoAndAccountStatusNot(String cusNo, AccountStatusEnum accountStatus);
 
     @Query("select a.id from AccountEntity a where a.accountStatus = :accountStatus order by a.id")

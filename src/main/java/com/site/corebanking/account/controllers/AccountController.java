@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -30,6 +31,7 @@ import com.site.corebanking.core.annotation.RequireRole;
 import com.site.corebanking.core.constants.MessageResponseCommon;
 import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.exception.ErrorResponse;
+import com.site.corebanking.core.services.DataScopeService;
 import com.site.corebanking.core.utils.CommonPaginationQuery;
 import com.site.corebanking.core.utils.PageResponse;
 
@@ -50,6 +52,7 @@ import lombok.RequiredArgsConstructor;
 public class AccountController {
 
     private final AccountService accountService;
+    private final DataScopeService dataScopeService;
 
     @Operation(summary = "Open new account", description = "Opens an ACTIVE account with zero balance for an existing customer. "
             + "Add money with POST /transactions/deposit.")
@@ -63,15 +66,17 @@ public class AccountController {
         return ResponseEntity.status(HttpStatus.CREATED).body(accountService.create(request));
     }
 
-    @Operation(summary = "Get account by ID")
+    @Operation(summary = "Get account by ID", description = "USER can only read their own accounts.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = MessageResponseCommon.RESPONSE_SUCCESS, content = @Content(schema = @Schema(implementation = AccountResponse.class))),
             @ApiResponse(responseCode = "404", description = MessageErrorAccount.NOT_FOUND_ID, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
+    @RequireRole({ RoleEnum.ADMIN, RoleEnum.USER })
     @GetMapping("/{id}")
     public ResponseEntity<AccountResponse> getById(
-            @Parameter(description = "Id account", example = "1") @PathVariable Long id) {
-        return ResponseEntity.ok(accountService.getById(id));
+            @Parameter(description = "Id account", example = "1") @PathVariable Long id,
+            Authentication authentication) {
+        return ResponseEntity.ok(accountService.getById(id, dataScopeService.ownerCusNo(authentication)));
     }
 
     @Operation(summary = "Update account", description = "Update transaction limit and status. ACTIVE <-> LOCKED is free; "
@@ -115,11 +120,14 @@ public class AccountController {
             @ApiResponse(responseCode = "200", description = MessageResponseCommon.RESPONSE_SUCCESS),
             @ApiResponse(responseCode = "400", description = "Invalid filter value", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
+    @RequireRole({ RoleEnum.ADMIN })
     @GetMapping
     public ResponseEntity<PageResponse<AccountResponse>> getAll(
             @ParameterObject @Valid @ModelAttribute AccountSearchQuery query,
-            @ParameterObject @Valid @ModelAttribute CommonPaginationQuery pagination) {
-        return ResponseEntity.ok(accountService.getAll(query, pagination));
+            @ParameterObject @Valid @ModelAttribute CommonPaginationQuery pagination,
+            Authentication authentication) {
+        return ResponseEntity.ok(accountService.getAll(query, pagination,
+                dataScopeService.ownerCusNo(authentication)));
     }
 
     @Operation(summary = "Get account status history", description = "Every status change of the account with its reason and the admin "
