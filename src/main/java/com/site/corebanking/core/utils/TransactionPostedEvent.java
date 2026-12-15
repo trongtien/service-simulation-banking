@@ -1,4 +1,4 @@
-package com.site.corebanking.core.services;
+package com.site.corebanking.core.utils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

@@ -14,7 +14,7 @@ import com.site.corebanking.core.exception.UnprocessableEntityException;
 import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.TransactionRepository;
 import com.site.corebanking.core.services.TransactionFreeService;
-import com.site.corebanking.core.services.TransactionPostedEvent;
+import com.site.corebanking.core.utils.TransactionPostedEvent;
 import com.site.corebanking.payment.constants.MessageErrorTransaction;
 import com.site.corebanking.payment.mapper.TransactionMapper;
 

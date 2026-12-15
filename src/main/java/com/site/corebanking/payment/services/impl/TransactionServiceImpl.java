@@ -56,7 +56,8 @@ public class TransactionServiceImpl implements TransactionService {
         return post(request, TransactionTypeEnum.WITHDRAW);
     }
 
-    // Kiểm tra sau khi đã khóa tài khoản: job chạy trùng trên nhiều instance cũng chỉ trừ 1 lần mỗi tháng
+    // Kiểm tra sau khi đã khóa tài khoản: job chạy trùng trên nhiều instance cũng
+    // chỉ trừ 1 lần mỗi tháng
     @Override
     @Transactional
     public boolean chargeMaintenanceFee(Long accountId, BigDecimal amount) {
