@@ -12,8 +12,8 @@ Ngoài Spring Boot và các thư viện database (PostgreSQL driver, H2, Flyway)
 |---|---|---|
 | Spring Security, OAuth2 Resource Server | theo Spring Boot | Xác thực bằng JWT: `core/config/SecurityConfig`, `core/config/JwtConfig`, `core/security/`, `auth/` |
 | springdoc-openapi (`springdoc-openapi-starter-webmvc-ui`) | 3.3.0 | Mọi controller, `core/config/OpenApiConfig` |
-| Apache POI (`poi-ooxml`) | 6.0.1 | `report/exporters/ExcelFinancialReportExporter` |
-| OpenPDF (`openpdf`) | 3.0.8 | `report/exporters/PdfFinancialReportExporter` |
+| Apache POI (`poi-ooxml`) | 6.0.1 | `core/services/ExportExcelService` |
+| OpenPDF (`openpdf`) | 3.0.8 | `core/services/ExportPdfService` |
 | OpenPDF fonts (`openpdf-fonts-extra`) | 3.0.8 | Font nhúng vào file PDF |
 | Lombok | 1.18.48 | Entity, DTO, service Giúp cho việc giảm thời gian code lặp code như các phương thức get set|
 
@@ -24,6 +24,7 @@ Mã nguồn chia theo **nghiệp vụ** (package by feature): mỗi module chứ
 ```text
 mini-core-banking-api/
 ├── infra/                          Docker: Dockerfile, docker-compose.yml, .env.example
+│   └── data-init-example/          Script nạp dữ liệu mẫu (xem phần Dữ liệu mẫu)
 ├── src/main/java/com/site/corebanking/
 │   ├── MiniCoreBankingApiApplication.java
 │   ├── auth/                       Đăng ký, đăng nhập, refresh token, đăng xuất
@@ -53,7 +54,6 @@ Các module nghiệp vụ dùng chung một bố cục.
 | `dto/responses/` | Dữ liệu trả cho client. Entity không được trả thẳng ra ngoài |
 | `dto/query/` | Tham số lọc, tìm kiếm, phân trang lấy từ query string |
 | `mapper/` | Chuyển entity sang DTO và ngược lại |
-| `exporters/` | Xuất dữ liệu ra file, vd báo cáo tài chính sang Excel và PDF |
 | `enums/` | Enum chỉ module này dùng, vd định dạng file và chu kỳ của báo cáo |
 | `handlers/` | Xử lý tác vụ nền của module, vd từng loại giao dịch định kỳ |
 | `constants/` | Message lỗi và hằng số của module |
@@ -237,8 +237,6 @@ Mọi lỗi trả về cùng một định dạng:
 | Hạng tài khoản (`tier`), theo số dư | `LOW` (dưới 10 triệu), `MEDIUM` (từ 10 triệu đến dưới 100 triệu), `HIGH` (từ 100 triệu) |
 | Vùng miền (`region`) | `NORTH`, `CENTRAL`, `SOUTH` |
 | Kỳ thống kê giao dịch (`type`), của năm hiện tại | `DAY`, `WEEK` (thứ Hai – Chủ nhật), `MONTH`, `QUARTER_1` đến `QUARTER_4`, `YEAR`, `LAST_3_MONTHS` (3 tháng tính đến hôm nay) |
-| Chu kỳ báo cáo (`groupBy`) | `DAY`, `WEEK` (thứ Hai – Chủ nhật), `MONTH` (tháng dương lịch) |
-| Định dạng file (`format`) | `EXCEL` (.xlsx), `PDF` |
 
 ### Danh sách endpoint
 
@@ -818,34 +816,130 @@ Chọn **một trong hai** cách: truyền `type`, hoặc truyền cả `fromDat
 | Tham số | Bắt buộc | Mô tả |
 |---|---|---|
 | `fromDate` | Có | Ngày đầu kỳ |
-| `toDate` | Có | Ngày cuối kỳ, tính trọn ngày. Kỳ dài tối đa 366 ngày |
-| `groupBy` | Không | Chu kỳ của phần xu hướng: `DAY` (mặc định), `WEEK`, `MONTH` |
-| `format` | Có | `EXCEL` hoặc `PDF` |
+| `toDate` | Có | Ngày cuối kỳ, tính trọn ngày |
+| `format` | Không | `EXCEL` (mặc định) hoặc `PDF` |
 
-Nội dung file:
+Trả về file tải xuống (`Content-Disposition: attachment`), tên dạng `financial-report_2026-12-01_2026-12-31.xlsx` hoặc `.pdf`. Hai định dạng có cùng nội dung, gồm 3 bảng (mỗi bảng là 1 sheet trong Excel):
 
-| Phần | Nội dung |
+| Bảng | Nội dung |
 |---|---|
-| Số dư | Tổng số dư toàn hệ thống đầu kỳ và cuối kỳ, chênh lệch, số tài khoản đang mở cuối kỳ, phân bố số dư cuối kỳ theo hạng |
-| Giao dịch và phí | Số giao dịch, tổng tiền vào (`DEPOSIT` + `TRANSFER_IN`), tổng tiền ra (`WITHDRAW` + `TRANSFER_OUT` + `MAINTENANCE_FEE`, chưa gồm phí giao dịch), tổng phí giao dịch đã thu (không gồm phí duy trì), chi tiết theo từng loại giao dịch |
-| Xu hướng | Mỗi chu kỳ: số giao dịch, tiền vào, tiền ra, phí, dòng tiền ròng = tiền vào − tiền ra − phí. Có đủ mọi chu kỳ trong kỳ (chu kỳ không có giao dịch thì bằng 0); chu kỳ đầu và cuối bị cắt theo ngày đầu và cuối kỳ |
-
-Số dư cuối kỳ được suy ra từ số dư hiện tại trừ đi các giao dịch sau kỳ, còn số dư đầu kỳ bằng số dư cuối kỳ trừ dòng tiền ròng trong kỳ. Nhờ vậy báo cáo dựng được cho bất kỳ kỳ nào mà không cần lưu ảnh chụp số dư hằng ngày.
-
-Trả về file tải xuống (`Content-Disposition: attachment`):
-
-| `format` | `Content-Type` | Tên file |
-|---|---|---|
-| `EXCEL` | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` | `financial-report_2026-12-01_2026-12-31.xlsx`, gồm 2 sheet "Tổng quan" và "Xu hướng giao dịch" |
-| `PDF` | `application/pdf` | `financial-report_2026-12-01_2026-12-31.pdf` |
+| Tổng quan | Kỳ báo cáo và tổng phí giao dịch đã thu trong kỳ (không gồm phí duy trì) |
+| Số dư theo hạng | Số tài khoản chưa đóng và tổng số dư **hiện tại** theo từng hạng |
+| Xu hướng giao dịch | Số giao dịch và tổng tiền theo từng ngày trong kỳ, chỉ tính `DEPOSIT`, `WITHDRAW`, `TRANSFER_OUT`. Ngày không có giao dịch thì không có dòng |
 
 ```bash
 curl -OJ -H "Authorization: Bearer $TOKEN" "http://localhost:8080/reports/financial/export?fromDate=2026-12-01&toDate=2026-12-31&format=PDF"
 ```
 
-| Status | `message` |
+| HTTP | Message |
 |---|---|
-| 400 | `fromDate: From date is required`, `toDate: To date is required` |
+| 400 | `fromDate: is required`, `toDate: is required`, `format: invalid value` |
 | 400 | `fromDate must be before or equal to toDate` |
-| 400 | `Report period must not exceed 366 days` |
-| 400 | `format: is required`, `format: invalid value` |
+
+
+
+## Dữ liệu mẫu
+
+Sau khi app đã chạy, nạp dữ liệu mẫu bằng một lệnh trong thư mục `infra/`:
+
+```bash
+docker compose run --rm data-init
+```
+
+Lệnh này dùng được cả khi app chạy trong Docker lẫn khi app chạy bằng IDE / mvnw với DB trong Docker. App vừa bật thì lệnh tự chờ tối đa 1 phút để app tạo xong bảng và admin khai báo trong `.env`.
+
+- Chỉ nạp khi bảng `customers` còn trống. Đã có khách hàng thì lệnh báo `The customers table already has data` và không thay đổi gì.
+- Nạp trong 1 transaction: lỗi giữa chừng thì không để lại dữ liệu dở dang.
+- Chỉ dùng ở máy dev, vì mật khẩu của admin mẫu được công khai ở dưới.
+
+Nạp lại từ đầu (**XOÁ** toàn bộ data đang có):
+
+```bash
+docker compose down -v
+docker compose up -d --build
+docker compose run --rm data-init
+```
+
+| File | Nội dung |
+|---|---|
+| `init.sh` | Chờ app tạo xong bảng, kiểm tra DB trống, chạy các file `.sql` theo thứ tự |
+| `01_admins.sql` | 3 admin, 5 phiên đăng nhập cũ |
+| `02_customers.sql` | 10 khách hàng chính: đăng nhập, 30 phiên đăng nhập cũ, 10 tài khoản |
+| `03_customers_bulk.sql` | 500 khách hàng phụ ở đủ 34 tỉnh/thành, mỗi người 1 tài khoản, không có đăng nhập |
+| `04_account_status_history.sql` | 32 lần khóa, mở khóa, đóng tài khoản |
+| `05_transactions.sql` | 10.000 giao dịch của 10 tài khoản chính (gồm 2.400 lệnh chuyển khoản), 723 giao dịch của tài khoản phụ |
+
+Giao dịch trải trong 365 ngày tính tới lúc nạp, nên ngay sau khi nạp, thống kê theo ngày, tuần, tháng, năm đều có số liệu. Phí, hạn mức và số dư theo đúng quy tắc của app: số dư mỗi tài khoản bằng tổng các giao dịch của nó.
+
+### 10 khách hàng chính
+
+#### Thông tin đăng nhập
+
+Khách hàng đăng nhập bằng username và mật khẩu qua `POST /auth/login`:
+
+| Khách hàng | Username | Mật khẩu | Mã tài khoản |
+|---|---|---|---|
+| Nguyễn Văn An | `nguyenvanan` | `Khachhang@123` | 1 |
+| Trần Thị Bình | `tranthibinh` | `Khachhang@123` | 2 |
+| Lê Hoàng Cường | `lehoangcuong` | `Khachhang@123` | 3 |
+| Phạm Thị Dung | `phamthidung` | `Khachhang@123` | 4 |
+| Hoàng Minh Đức | `hoangminhduc` | `Khachhang@123` | 5 |
+| Vũ Thị Hạnh | `vuthihanh` | `Khachhang@123` | 6 |
+| Đặng Quốc Khánh | `dangquockhanh` | `Khachhang@123` | 7 |
+| Bùi Thị Lan | `buithilan` | `Khachhang@123` | 8 |
+| Đỗ Thành Nam | `dothanhnam` | `Khachhang@123` | 9 |
+| Ngô Thị Oanh | `ngothioanh` | `Khachhang@123` | 10 |
+
+```bash
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username": "nguyenvanan", "password": "Khachhang@123", "osType": "WEB"}'
+```
+
+Lấy `accessToken` trong response, gửi ở header `Authorization: Bearer <accessToken>` của các request sau. Các API khách hàng gọi được: xem [Xác thực và phân quyền](#xác-thực-và-phân-quyền).
+
+500 khách hàng phụ chưa có đăng nhập. Muốn dùng thì đăng ký qua `POST /auth/register` bằng `cusNo`, `cccd`, `phone` của khách hàng đó (admin xem được qua `GET /customers`).
+
+#### Thông tin khách hàng
+
+Email là `<username>@example.com`.
+
+| Mã tài khoản | Họ tên | Mã khách hàng | CCCD | Điện thoại | Tỉnh/thành |
+|---|---|---|---|---|---|
+| 1 | Nguyễn Văn An | `790000000001` | `079090000001` | `0901000001` | TP. Hồ Chí Minh |
+| 2 | Trần Thị Bình | `010000000002` | `001192000002` | `0901000002` | Hà Nội |
+| 3 | Lê Hoàng Cường | `480000000003` | `048088000003` | `0901000003` | Đà Nẵng |
+| 4 | Phạm Thị Dung | `310000000004` | `031199000004` | `0901000004` | Hải Phòng |
+| 5 | Hoàng Minh Đức | `920000000005` | `092085000005` | `0901000005` | Cần Thơ |
+| 6 | Vũ Thị Hạnh | `750000000006` | `075194000006` | `0901000006` | Đồng Nai |
+| 7 | Đặng Quốc Khánh | `460000000007` | `046201000007` | `0901000007` | Huế |
+| 8 | Bùi Thị Lan | `220000000008` | `022191000008` | `0901000008` | Quảng Ninh |
+| 9 | Đỗ Thành Nam | `400000000009` | `040079000009` | `0901000009` | Nghệ An |
+| 10 | Ngô Thị Oanh | `680000000010` | `068196000010` | `0901000010` | Lâm Đồng |
+
+#### Tài khoản
+
+Mỗi khách hàng có 1 tài khoản, mã tài khoản trùng với id khách hàng. Số dư (VND) ngay sau khi nạp giống nhau ở mọi máy:
+
+| Mã tài khoản | Số dư | Hạng | Hạn mức mỗi giao dịch | Số giao dịch | Trạng thái |
+|---|---:|---|---:|---:|---|
+| 1 | 81.711.315 | MEDIUM | 50.000.000 | 987 | ACTIVE |
+| 2 | 312.028.435 | HIGH | 200.000.000 | 1.010 | ACTIVE |
+| 3 | 25.595.425 | MEDIUM | 30.000.000 | 1.001 | ACTIVE, từng tự khóa vì mất điện thoại |
+| 4 | 5.982.915 | LOW | 10.000.000 | 1.026 | ACTIVE |
+| 5 | 134.016.000 | HIGH | 100.000.000 | 988 | ACTIVE, từng bị admin khóa để xác minh |
+| 6 | 21.972.100 | MEDIUM | 20.000.000 | 1.032 | ACTIVE |
+| 7 | 4.388.535 | LOW | 10.000.000 | 1.049 | ACTIVE |
+| 8 | 65.485.830 | MEDIUM | 50.000.000 | 1.004 | ACTIVE, từng tự khóa khi đi du lịch |
+| 9 | 454.174.230 | HIGH | 500.000.000 | 988 | ACTIVE |
+| 10 | 18.158.195 | MEDIUM | 20.000.000 | 915 | **LOCKED** bởi admin, dùng để thử lỗi `Account is not active` |
+
+### Admin mẫu
+
+Đăng nhập qua `POST /auth/admin/login`. Admin khai báo trong `.env` vẫn được tạo như bình thường.
+
+| Username | Mật khẩu | Trạng thái |
+|---|---|---|
+| `admin.vanhanh` | `Admin@12345` | ACTIVE |
+| `admin.kiemsoat` | `Admin@12345` | ACTIVE |
+| `admin.nghiviec` | `Admin@12345` | LOCKED, đăng nhập trả `401` |
