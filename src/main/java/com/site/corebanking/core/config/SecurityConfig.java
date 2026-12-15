@@ -5,16 +5,15 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
-import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.security.RestSecurityErrorHandler;
 import com.site.corebanking.core.security.SessionJwtAuthenticationConverter;
+import com.site.corebanking.core.services.SecurityEndpointAccessManagerService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,10 +21,9 @@ import lombok.RequiredArgsConstructor;
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
+    private final SecurityEndpointAccessManagerService endpointAccessManagerService;
 
-    private static final String[] PUBLIC_PATHS = {
-            "/auth/register", "/auth/login", "/auth/refresh",
-            "/auth/admin/login", "/auth/admin/refresh",
+    private static final String[] INFRA_PATHS = {
             "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
             "/actuator/health/**"
     };
@@ -33,15 +31,12 @@ public class SecurityConfig {
     private final RestSecurityErrorHandler errorHandler;
     private final SessionJwtAuthenticationConverter jwtAuthenticationConverter;
 
-    /**
-     * Tách chain riêng, không đọc Bearer token: client thường tự gắn access token
-     * vào mọi request, nếu chung chain
-     * thì access token hết hạn sẽ làm chính /auth/refresh và /auth/login trả 401.
-     */
     @Bean
     @Order(1)
     public SecurityFilterChain publicFilterChain(HttpSecurity http) throws Exception {
-        return stateless(http.securityMatcher(PUBLIC_PATHS))
+        return stateless(http.securityMatchers(matchers -> matchers
+                .requestMatchers(INFRA_PATHS)
+                .requestMatchers(endpointAccessManagerService::isPublic)))
                 .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
                 .build();
     }
@@ -52,13 +47,7 @@ public class SecurityConfig {
         return stateless(http)
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/auth/logout").hasRole(RoleEnum.USER.name())
-                        .requestMatchers(HttpMethod.POST, "/accounts/*/lock", "/accounts/*/unlock")
-                        .hasRole(RoleEnum.USER.name())
-                        .requestMatchers("/auth/me").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/provinces").authenticated()
-
-                        .anyRequest().hasRole(RoleEnum.ADMIN.name()))
+                        .anyRequest().access(endpointAccessManagerService))
                 .oauth2ResourceServer(server -> server
                         .authenticationEntryPoint(errorHandler)
                         .accessDeniedHandler(errorHandler)

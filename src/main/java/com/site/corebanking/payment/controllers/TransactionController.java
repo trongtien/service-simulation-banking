@@ -13,7 +13,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.site.corebanking.core.annotation.RequireRole;
 import com.site.corebanking.core.constants.MessageResponseCommon;
+import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.exception.ErrorResponse;
 import com.site.corebanking.core.utils.CommonPaginationQuery;
 import com.site.corebanking.core.utils.PageResponse;
@@ -42,6 +44,7 @@ import lombok.RequiredArgsConstructor;
  */
 @RestController
 @RequestMapping("/transactions")
+@RequireRole(RoleEnum.ADMIN)
 @RequiredArgsConstructor
 @Tag(name = "Transaction", description = "Deposit, withdraw, transfer and transaction history")
 public class TransactionController {

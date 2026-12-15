@@ -18,7 +18,10 @@ import com.site.corebanking.auth.dto.requests.RegisterRequest;
 import com.site.corebanking.auth.dto.responses.ProfileResponse;
 import com.site.corebanking.auth.dto.responses.TokenResponse;
 import com.site.corebanking.auth.services.AuthService;
+import com.site.corebanking.core.annotation.PublicEndpoint;
+import com.site.corebanking.core.annotation.RequireRole;
 import com.site.corebanking.core.constants.MessageResponseCommon;
+import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.exception.ErrorResponse;
 import com.site.corebanking.core.security.AccessTokenIssuer;
 
@@ -47,6 +50,7 @@ public class AuthController {
             @ApiResponse(responseCode = "400", description = MessageErrorAuth.CUSTOMER_INFO_MISMATCH, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @SecurityRequirements
+    @PublicEndpoint
     @PostMapping("/register")
     public ResponseEntity<ProfileResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
@@ -58,6 +62,7 @@ public class AuthController {
             @ApiResponse(responseCode = "401", description = MessageErrorAuth.INVALID_CREDENTIALS, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @SecurityRequirements
+    @PublicEndpoint
     @PostMapping("/login")
     public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
@@ -70,6 +75,7 @@ public class AuthController {
             @ApiResponse(responseCode = "401", description = MessageErrorAuth.INVALID_REFRESH_TOKEN, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @SecurityRequirements
+    @PublicEndpoint
     @PostMapping("/refresh")
     public ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return ResponseEntity.ok(authService.refresh(request.refreshToken()));
@@ -80,6 +86,7 @@ public class AuthController {
             @ApiResponse(responseCode = "204", description = "Logged out"),
             @ApiResponse(responseCode = "401", description = MessageResponseCommon.RESPONSE_UNAUTHORIZED, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
+    @RequireRole(RoleEnum.USER)
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
         authService.logout(Long.valueOf(jwt.getClaimAsString(AccessTokenIssuer.CLAIM_SESSION_ID)));

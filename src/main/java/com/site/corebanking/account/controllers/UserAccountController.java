@@ -15,7 +15,9 @@ import com.site.corebanking.account.constants.MessageErrorAccount;
 import com.site.corebanking.account.dto.requests.ChangeOwnAccountStatusRequest;
 import com.site.corebanking.account.dto.responses.AccountResponse;
 import com.site.corebanking.account.services.UserAccountService;
+import com.site.corebanking.core.annotation.RequireRole;
 import com.site.corebanking.core.constants.MessageResponseCommon;
+import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.exception.ErrorResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,9 +29,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
-/** Chỉ dành cho USER, quy tắc nằm ở SecurityConfig. */
 @RestController
 @RequestMapping("/accounts")
+@RequireRole({ RoleEnum.USER, RoleEnum.ADMIN })
 @RequiredArgsConstructor
 @Tag(name = "My account", description = "Customer actions on their own accounts")
 public class UserAccountController {

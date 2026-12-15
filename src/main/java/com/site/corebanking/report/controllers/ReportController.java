@@ -13,7 +13,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.site.corebanking.core.annotation.RequireRole;
 import com.site.corebanking.core.constants.MessageResponseCommon;
+import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.exception.ErrorResponse;
 import com.site.corebanking.report.constants.MessageErrorReport;
 import com.site.corebanking.report.dto.query.FinancialReportQuery;
@@ -34,6 +36,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/reports")
+@RequireRole(RoleEnum.ADMIN)
 @RequiredArgsConstructor
 @Tag(name = "Report", description = "Financial report of a period, as JSON or as an Excel / PDF file")
 public class ReportController {

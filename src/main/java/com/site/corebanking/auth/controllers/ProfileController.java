@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.site.corebanking.auth.dto.responses.ProfileResponse;
 import com.site.corebanking.auth.services.AuthService;
+import com.site.corebanking.core.annotation.PrivateEndpoint;
 import com.site.corebanking.core.constants.MessageResponseCommon;
 import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.exception.ErrorResponse;
@@ -26,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 /** Dùng chung cho USER và ADMIN. */
 @RestController
 @RequestMapping("/auth")
+@PrivateEndpoint
 @RequiredArgsConstructor
 @Tag(name = "Profile", description = "The logged-in user or admin")
 public class ProfileController {

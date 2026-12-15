@@ -26,7 +26,9 @@ import com.site.corebanking.account.dto.requests.UpdateAccountRequest;
 import com.site.corebanking.account.dto.responses.AccountResponse;
 import com.site.corebanking.account.dto.responses.AccountStatusHistoryResponse;
 import com.site.corebanking.account.services.AccountService;
+import com.site.corebanking.core.annotation.RequireRole;
 import com.site.corebanking.core.constants.MessageResponseCommon;
+import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.exception.ErrorResponse;
 import com.site.corebanking.core.utils.CommonPaginationQuery;
 import com.site.corebanking.core.utils.PageResponse;
@@ -42,6 +44,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/accounts")
+@RequireRole(RoleEnum.ADMIN)
 @RequiredArgsConstructor
 @Tag(name = "Account", description = "Bank account management")
 public class AccountController {

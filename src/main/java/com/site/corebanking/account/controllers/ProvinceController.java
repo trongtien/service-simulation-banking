@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.site.corebanking.account.dto.responses.ProvinceResponse;
 import com.site.corebanking.account.services.ProvinceService;
+import com.site.corebanking.core.annotation.PrivateEndpoint;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/provinces")
+@PrivateEndpoint
 @RequiredArgsConstructor
 @Tag(name = "Province", description = "Province / city reference data")
 public class ProvinceController {

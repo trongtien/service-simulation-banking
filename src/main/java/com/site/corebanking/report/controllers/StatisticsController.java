@@ -5,7 +5,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.site.corebanking.core.annotation.RequireRole;
 import com.site.corebanking.core.constants.MessageResponseCommon;
+import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.report.dto.responses.AccountTierStatisticsResponse;
 import com.site.corebanking.report.dto.responses.CustomerLocationStatisticsResponse;
 import com.site.corebanking.report.services.StatisticsService;
@@ -17,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/statistics")
+@RequireRole(RoleEnum.ADMIN)
 @RequiredArgsConstructor
 @Tag(name = "Statistics", description = "Basic statistics on accounts, transactions and customers")
 public class StatisticsController {

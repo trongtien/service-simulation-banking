@@ -15,7 +15,10 @@ import com.site.corebanking.auth.dto.requests.AdminLoginRequest;
 import com.site.corebanking.auth.dto.requests.RefreshTokenRequest;
 import com.site.corebanking.auth.dto.responses.TokenResponse;
 import com.site.corebanking.auth.services.AdminAuthService;
+import com.site.corebanking.core.annotation.PublicEndpoint;
+import com.site.corebanking.core.annotation.RequireRole;
 import com.site.corebanking.core.constants.MessageResponseCommon;
+import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.exception.ErrorResponse;
 import com.site.corebanking.core.security.AccessTokenIssuer;
 
@@ -43,6 +46,7 @@ public class AdminAuthController {
             @ApiResponse(responseCode = "401", description = MessageErrorAuth.INVALID_CREDENTIALS, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @SecurityRequirements
+    @PublicEndpoint
     @PostMapping("/login")
     public ResponseEntity<TokenResponse> login(@Valid @RequestBody AdminLoginRequest request) {
         return ResponseEntity.ok(adminAuthService.login(request));
@@ -55,6 +59,7 @@ public class AdminAuthController {
             @ApiResponse(responseCode = "401", description = MessageErrorAuth.INVALID_REFRESH_TOKEN, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @SecurityRequirements
+    @PublicEndpoint
     @PostMapping("/refresh")
     public ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return ResponseEntity.ok(adminAuthService.refresh(request.refreshToken()));
@@ -65,6 +70,7 @@ public class AdminAuthController {
             @ApiResponse(responseCode = "204", description = "Logged out"),
             @ApiResponse(responseCode = "401", description = MessageResponseCommon.RESPONSE_UNAUTHORIZED, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
+    @RequireRole(RoleEnum.ADMIN)
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
         adminAuthService.logout(Long.valueOf(jwt.getClaimAsString(AccessTokenIssuer.CLAIM_SESSION_ID)));

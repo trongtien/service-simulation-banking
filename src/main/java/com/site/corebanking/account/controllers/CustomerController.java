@@ -21,8 +21,10 @@ import com.site.corebanking.account.dto.requests.UpdateCustomerRequest;
 import com.site.corebanking.account.dto.responses.CustomerResponse;
 import com.site.corebanking.account.mapper.CustomerMapper;
 import com.site.corebanking.account.services.CustomerService;
+import com.site.corebanking.core.annotation.RequireRole;
 import com.site.corebanking.core.constants.MessageResponseCommon;
 import com.site.corebanking.core.entities.CustomerEntity;
+import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.exception.ErrorResponse;
 import com.site.corebanking.core.utils.CommonPaginationQuery;
 import com.site.corebanking.core.utils.PageResponse;
@@ -38,6 +40,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/customers")
+@RequireRole(RoleEnum.ADMIN)
 @RequiredArgsConstructor
 @Tag(name = "Customer", description = "Customer management")
 public class CustomerController {
