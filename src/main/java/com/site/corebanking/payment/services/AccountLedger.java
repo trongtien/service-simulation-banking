@@ -2,6 +2,7 @@ package com.site.corebanking.payment.services;
 
 import java.math.BigDecimal;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 import com.site.corebanking.core.entities.AccountEntity;
@@ -13,6 +14,7 @@ import com.site.corebanking.core.exception.UnprocessableEntityException;
 import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.TransactionRepository;
 import com.site.corebanking.core.services.TransactionFreeService;
+import com.site.corebanking.core.services.TransactionPostedEvent;
 import com.site.corebanking.payment.constants.MessageErrorTransaction;
 import com.site.corebanking.payment.mapper.TransactionMapper;
 
@@ -30,6 +32,7 @@ public class AccountLedger {
     private final TransactionRepository transactionRepository;
     private final TransactionMapper transactionMapper;
     private final TransactionFreeService transactionFreeService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public record AccountPair(AccountEntity source, AccountEntity destination) {
     }
@@ -82,6 +85,16 @@ public class AccountLedger {
         TransactionEntity result = transactionRepository
                 .save(transactionMapper.toEntity(account, type, amount, numAmountfee, location));
 
+        this.sendTrasctionEvent(result, account, type, amount);
+
         return result;
+    }
+
+    private void sendTrasctionEvent(TransactionEntity result, AccountEntity account, TransactionTypeEnum type,
+            BigDecimal amount) {
+        TransactionPostedEvent event = new TransactionPostedEvent(result.getId(), account.getId(), type, amount,
+                result.getTransactionTime());
+
+        eventPublisher.publishEvent(event);
     }
 }

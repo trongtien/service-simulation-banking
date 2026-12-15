@@ -50,7 +50,8 @@ class TransactionServiceTest {
     @BeforeEach
     void setUp() {
         AccountLedger ledger = new AccountLedger(accountRepository, transactionRepository, transactionMapper,
-                new TransactionFreeService());
+                new TransactionFreeService(), event -> {
+                });
         transactionService = new TransactionServiceImpl(transactionRepository, ledger, transactionMapper);
     }
 

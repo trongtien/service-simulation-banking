@@ -29,6 +29,6 @@ public interface AlertRepository extends JpaRepository<AlertEntity, Long>, JpaSp
     Page<AlertEntity> findAll(Specification<AlertEntity> spec, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select a from alerts a where a.id = :id")
+    @Query("select a from AlertEntity a where a.id = :id")
     Optional<AlertEntity> findByIdForUpdate(@Param("id") Long id);
 }

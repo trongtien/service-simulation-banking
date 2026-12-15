@@ -53,7 +53,8 @@ class TransferServiceTest {
     @BeforeEach
     void setUp() {
         AccountLedger ledger = new AccountLedger(accountRepository, transactionRepository, new TransactionMapper(),
-                new TransactionFreeService());
+                new TransactionFreeService(), event -> {
+                });
         transferService = new TransferServiceImpl(transferRepository, ledger, new TransferMapper());
     }
 
