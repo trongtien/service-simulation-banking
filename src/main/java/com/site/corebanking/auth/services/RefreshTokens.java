@@ -7,7 +7,6 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 
-/** Refresh token là chuỗi ngẫu nhiên 256 bit; DB chỉ lưu SHA-256, lộ DB cũng không dùng lại được token. */
 public final class RefreshTokens {
 
     private static final int TOKEN_BYTES = 32;
@@ -27,7 +26,7 @@ public final class RefreshTokens {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e); // mọi JVM đều bắt buộc có SHA-256
+            throw new IllegalStateException("SHA-256 is not available", e);
         }
     }
 }

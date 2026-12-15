@@ -35,7 +35,6 @@ public class TransferEntity {
     @Column(name = "amount", nullable = false, updatable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
-    /** Phí bên chuyển trả, đã trừ trên bút toán TRANSFER_OUT. */
     @Column(name = "fee", nullable = false, updatable = false, precision = 19, scale = 2)
     private BigDecimal fee;
 

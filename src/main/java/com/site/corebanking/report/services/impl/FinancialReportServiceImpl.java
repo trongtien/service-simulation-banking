@@ -37,13 +37,6 @@ import com.site.corebanking.report.services.FinancialReportService;
 
 import lombok.RequiredArgsConstructor;
 
-/**
- * 2 query gom nhóm trong DB, mỗi query trả về ít dòng dù kỳ có bao nhiêu giao
- * dịch:
- * tổng giao dịch theo (ngày, loại) trong kỳ, và số dư cuối kỳ theo hạng.
- * Service gom tiếp theo loại / chu kỳ
- * và suy ra số dư đầu kỳ = số dư cuối kỳ - dòng tiền ròng trong kỳ.
- */
 @Service
 @RequiredArgsConstructor
 public class FinancialReportServiceImpl implements FinancialReportService {
@@ -76,7 +69,7 @@ public class FinancialReportServiceImpl implements FinancialReportService {
         List<DailyTransactionTotalView> daily = transactionRepository.sumByDayAndType(from.atStartOfDay(), periodEnd);
         List<TierBalanceView> closingTiers = accountRepository.sumBalanceByTierAt(periodEnd,
                 AccountTierEnum.MEDIUM.getMinBalance(), AccountTierEnum.HIGH.getMinBalance(),
-                TransactionTypeEnum.creditTypeNames());
+                TransactionTypeEnum.getTransactionTypeName());
 
         Map<TransactionTypeEnum, Flow> byType = daily.stream()
                 .collect(Collectors.groupingBy(DailyTransactionTotalView::getTransactionType,

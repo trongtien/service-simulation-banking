@@ -1,6 +1,5 @@
 package com.site.corebanking.core.enums;
 
-/** Toán tử của 1 điều kiện lọc, GenericSpecification đổi mỗi toán tử thành 1 Predicate. */
 public enum SearchOperationEnum {
     EQUAL, NOT_EQUAL,
     GREATER_THAN, GREATER_THAN_OR_EQUAL,
@@ -19,7 +18,6 @@ public enum SearchOperationEnum {
         this.requiresValue = requiresValue;
     }
 
-    /** false với IS_NULL / IS_NOT_NULL: không có giá trị để so sánh. */
     public boolean requiresValue() {
         return requiresValue;
     }

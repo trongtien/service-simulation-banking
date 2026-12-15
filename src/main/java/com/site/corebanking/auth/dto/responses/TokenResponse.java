@@ -14,7 +14,7 @@ public record TokenResponse(
         @Schema(description = "Số giây còn hiệu lực của access token", example = "900")
         long expiresIn,
 
-        @Schema(description = "Dùng được 1 lần: mỗi lần refresh trả refresh token mới")
+        @Schema()
         String refreshToken) {
 
     public static TokenResponse bearer(String accessToken, Duration accessTokenTtl, String refreshToken) {

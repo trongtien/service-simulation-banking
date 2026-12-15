@@ -35,14 +35,9 @@ public class CustomerEntity {
     @Column(name = "id")
     private Long id;
 
-    /**
-     * Mã khách hàng nội bộ, sinh 1 lần lúc tạo bởi CusNoGenerator, không đổi. Bảng
-     * accounts tham chiếu khách hàng qua cột này.
-     */
     @Column(name = "cus_no", nullable = false, unique = true, length = 12, updatable = false)
     private String cusNo;
 
-    /** Số Căn cước công dân (12 số), không đổi sau khi tạo. */
     @Column(name = "cccd", nullable = false, unique = true, length = 12, updatable = false)
     private String cccd;
 
@@ -62,10 +57,6 @@ public class CustomerEntity {
     @JoinColumn(name = "province_code", nullable = false)
     private ProvinceEntity province;
 
-    /**
-     * Xóa mềm: true = đã xóa, ẩn khỏi mọi API nhưng giữ lại dữ liệu cho tài khoản /
-     * giao dịch / đối soát.
-     */
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
 

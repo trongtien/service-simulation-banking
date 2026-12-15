@@ -34,11 +34,9 @@ public class UserDeviceEntity {
     @Column(name = "os_type", nullable = false, length = 20)
     private OsTypeEnum osType;
 
-    /** SHA-256 của refresh token, không lưu token gốc. null = phiên đã đăng xuất. */
     @Column(name = "refresh_token", unique = true, length = 255)
     private String refreshTokenHash;
 
-    /** Thời điểm đăng nhập; hạn của phiên tính từ đây, refresh không gia hạn thêm. */
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

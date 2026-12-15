@@ -20,10 +20,6 @@ public class PasswordVerifier {
         this.unknownUserHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
-    /**
-     * Username không tồn tại vẫn chạy bcrypt và trả cùng một lỗi như sai mật khẩu, để không dò được username nào có
-     * thật qua nội dung hay thời gian phản hồi.
-     */
     public void verify(String rawPassword, Optional<String> passwordHash) {
         boolean matches = passwordEncoder.matches(rawPassword, passwordHash.orElse(unknownUserHash));
         if (passwordHash.isEmpty() || !matches) {

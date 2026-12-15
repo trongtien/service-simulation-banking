@@ -15,7 +15,10 @@ public interface CustomerService {
 
     CustomerEntity update(Long customerId, UpdateCustomerRequest customerRequest);
 
-    /** Xóa mềm (is_deleted = true); chỉ được khi mọi tài khoản của khách hàng đã CLOSED. */
+    /**
+     * Xóa mềm (is_deleted = true); chỉ được khi mọi tài khoản của khách hàng đã
+     * CLOSED.
+     */
     void delete(Long customerId);
 
     PageResponse<CustomerResponse> getAll(CustomerSearchQuery query, CommonPaginationQuery pagination);

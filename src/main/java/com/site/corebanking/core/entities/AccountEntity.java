@@ -34,15 +34,9 @@ public class AccountEntity {
     @Column(name = "id")
     private Long id;
 
-    /** Ngày mở tài khoản. */
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    /**
-     * Join qua customers.cus_no, không phải khóa chính, nên Hibernate không tạo được
-     * proxy: LAZY không có tác dụng, câu nào không JOIN sẵn customer sẽ kèm thêm 1
-     * SELECT customers.
-     */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "cus_no", referencedColumnName = "cus_no", nullable = false)
     private CustomerEntity customer;

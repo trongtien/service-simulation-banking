@@ -43,7 +43,6 @@ public class OpenApiConfig {
                 .build();
     }
 
-    /** Mọi API không dành riêng cho USER, giống quy tắc mặc định trong SecurityConfig. */
     @Bean
     public GroupedOpenApi adminApi() {
         return GroupedOpenApi.builder()

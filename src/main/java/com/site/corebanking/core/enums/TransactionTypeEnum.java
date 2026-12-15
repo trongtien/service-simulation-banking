@@ -10,21 +10,21 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum TransactionTypeEnum {
     /** Nap */
-    DEPOSIT(true),
+    DEPOSIT,
     /** Rut */
-    WITHDRAW(false),
+    WITHDRAW,
     /** Nhan Chuyen khoang */
-    TRANSFER_IN(true),
+    TRANSFER_IN,
     /** Chuyen di */
-    TRANSFER_OUT(false),
+    TRANSFER_OUT,
     /** Phi duy tri tai khoan */
-    MAINTENANCE_FEE(false);
+    MAINTENANCE_FEE;
 
-    /** true: tiền vào tài khoản (cộng số dư); false: tiền ra (trừ số dư). Phí luôn trừ vào số dư. */
-    private final boolean credit;
+    public boolean isCredit() {
+        return this == DEPOSIT || this == TRANSFER_IN;
+    }
 
-    /** Tên các loại tiền vào, để truyền vào native query (cột transaction_type lưu tên enum). */
-    public static List<String> creditTypeNames() {
+    public static List<String> getTransactionTypeName() {
         return Arrays.stream(values()).filter(TransactionTypeEnum::isCredit).map(Enum::name).toList();
     }
 }
