@@ -3,6 +3,7 @@ package com.site.corebanking.account.services.impl;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import com.site.corebanking.account.constants.MessageErrorAccount;
 import com.site.corebanking.account.constants.MessageErrorCustomer;
@@ -10,14 +11,23 @@ import com.site.corebanking.account.dto.query.AccountSearchQuery;
 import com.site.corebanking.account.dto.requests.CreateAccountRequest;
 import com.site.corebanking.account.dto.requests.UpdateAccountRequest;
 import com.site.corebanking.account.dto.responses.AccountResponse;
+import com.site.corebanking.account.dto.responses.AccountStatusHistoryResponse;
 import com.site.corebanking.account.mapper.AccountMapper;
+import com.site.corebanking.account.mapper.AccountStatusHistoryMapper;
 import com.site.corebanking.account.services.AccountService;
+import com.site.corebanking.core.constants.MessageResponseCommon;
 import com.site.corebanking.core.entities.AccountEntity;
+import com.site.corebanking.core.entities.AdminEntity;
 import com.site.corebanking.core.entities.CustomerEntity;
 import com.site.corebanking.core.enums.AccountStatusEnum;
+import com.site.corebanking.core.enums.AdminStatusEnum;
+import com.site.corebanking.core.exception.BusinessException;
 import com.site.corebanking.core.exception.ResourceNotFoundException;
+import com.site.corebanking.core.exception.UnauthorizedException;
 import com.site.corebanking.core.exception.UnprocessableEntityException;
 import com.site.corebanking.core.repositories.AccountRepository;
+import com.site.corebanking.core.repositories.AccountStatusHistoryRepository;
+import com.site.corebanking.core.repositories.AdminRepository;
 import com.site.corebanking.core.repositories.CustomerRepository;
 import com.site.corebanking.core.services.SpecificationBuilder;
 import com.site.corebanking.core.utils.CommonPaginationQuery;
@@ -32,7 +42,10 @@ public class AccountServiceImpl implements AccountService {
 
     private final AccountRepository accountRepository;
     private final CustomerRepository customerRepository;
+    private final AccountStatusHistoryRepository statusHistoryRepository;
+    private final AdminRepository adminRepository;
     private final AccountMapper accountMapper;
+    private final AccountStatusHistoryMapper statusHistoryMapper;
 
     @Override
     @Transactional
@@ -54,10 +67,10 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional
-    public AccountResponse update(Long accountId, UpdateAccountRequest request) {
+    public AccountResponse update(Long accountId, UpdateAccountRequest request, String adminUsername) {
         AccountEntity account = lockAccount(accountId);
 
-        changeStatus(account, request.accountStatus());
+        changeStatus(account, request.accountStatus(), request.statusReason(), adminUsername);
         account.setTransactionLimit(request.transactionLimit());
 
         return accountMapper.toResponse(account);
@@ -65,13 +78,13 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional
-    public void close(Long accountId) {
+    public void close(Long accountId, String reason, String adminUsername) {
         AccountEntity account = lockAccount(accountId);
         if (account.getAccountStatus() == AccountStatusEnum.CLOSED) {
             return;
         }
 
-        changeStatus(account, AccountStatusEnum.CLOSED);
+        changeStatus(account, AccountStatusEnum.CLOSED, reason, adminUsername);
     }
 
     @Override
@@ -94,21 +107,46 @@ public class AccountServiceImpl implements AccountService {
                 .map(accountMapper::toResponse));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<AccountStatusHistoryResponse> getStatusHistory(Long accountId,
+            CommonPaginationQuery pagination) {
+        if (!accountRepository.existsById(accountId)) {
+            throw new ResourceNotFoundException(MessageErrorAccount.NOT_FOUND_ID);
+        }
+
+        return PageResponse.from(statusHistoryRepository
+                .findByAccountId(accountId, pagination.toPageable())
+                .map(statusHistoryMapper::toResponse));
+    }
+
     private AccountEntity lockAccount(Long accountId) {
         return accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> new ResourceNotFoundException(MessageErrorAccount.NOT_FOUND_ID));
     }
 
     // ACTIVE <-> LOCKED tự do; -> CLOSED chỉ khi số dư = 0; CLOSED là trạng thái
-    private void changeStatus(AccountEntity account, AccountStatusEnum newStatus) {
+    private void changeStatus(AccountEntity account, AccountStatusEnum newStatus, String reason,
+            String adminUsername) {
         if (account.getAccountStatus() == AccountStatusEnum.CLOSED) {
             throw new UnprocessableEntityException(MessageErrorAccount.ACCOUNT_CLOSED);
+        }
+
+        if (newStatus == account.getAccountStatus()) {
+            return;
+        }
+
+        if (!StringUtils.hasText(reason)) {
+            throw new BusinessException(MessageErrorAccount.STATUS_REASON_REQUIRED);
         }
 
         if (newStatus == AccountStatusEnum.CLOSED && account.getBalance().signum() != 0) {
             throw new UnprocessableEntityException(MessageErrorAccount.CLOSE_NON_ZERO_BALANCE);
         }
 
+        AdminEntity admin = adminRepository.findByUsernameAndAdminStatus(adminUsername, AdminStatusEnum.ACTIVE)
+                .orElseThrow(() -> new UnauthorizedException(MessageResponseCommon.RESPONSE_UNAUTHORIZED));
+        statusHistoryRepository.save(statusHistoryMapper.toEntity(account, newStatus, reason.trim(), admin));
         account.setAccountStatus(newStatus);
     }
 }

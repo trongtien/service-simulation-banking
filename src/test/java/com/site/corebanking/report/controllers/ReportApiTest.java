@@ -19,12 +19,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
+import com.site.corebanking.AdminMockMvcConfig;
 import com.site.corebanking.report.constants.MessageErrorReport;
 
 /**
@@ -33,6 +35,7 @@ import com.site.corebanking.report.constants.MessageErrorReport;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AdminMockMvcConfig.class)
 class ReportApiTest {
 
     private static final String REPORT_URL = "/reports/financial";

@@ -76,6 +76,12 @@ Test (`./mvnw test`) vẫn chạy trên H2 in-memory, không cần PostgreSQL
 | `DB_NAME`     | `corebanking` |
 | `DB_USER`     | `corebanking` |
 | `DB_PASSWORD` | `corebanking` |
+| `JWT_SECRET`  | trống: sinh khóa ngẫu nhiên mỗi lần chạy, access token cũ mất hiệu lực khi khởi động lại. Tối thiểu 64 byte, sinh bằng `openssl rand -base64 48` |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | trống. Admin đầu tiên, chỉ được tạo khi bảng `admins` còn trống |
 | `JAVA_OPTS`   | `-XX:MaxRAMPercentage=75` |
+
+Đặt các biến này trong `infra/.env`: Docker Compose và app chạy bằng mvn / IDE (từ thư mục gốc của project) đều đọc file này. Ghi giá trị không có dấu nháy.
+
+Mọi API nghiệp vụ đều cần đăng nhập admin, nên lần chạy đầu tiên phải đặt `ADMIN_USERNAME` và `ADMIN_PASSWORD`.
 
 Schema do Hibernate tự tạo/cập nhật (`ddl-auto=update`), chưa dùng Flyway/Liquibase.

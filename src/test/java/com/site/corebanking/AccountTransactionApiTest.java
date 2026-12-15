@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
@@ -64,6 +65,7 @@ import com.site.corebanking.payment.constants.MessageErrorTransaction;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AdminMockMvcConfig.class)
 class AccountTransactionApiTest {
 
     private static final AtomicInteger PHONE_SEQ = new AtomicInteger(ThreadLocalRandom.current().nextInt(10_000_000));
@@ -137,10 +139,10 @@ class AccountTransactionApiTest {
                 .andExpect(jsonPath("$.items[0].id").value(destination));
 
         // Đóng tài khoản còn tiền -> 422; khóa tài khoản -> không giao dịch được
-        mockMvc.perform(delete("/accounts/{id}", source)).andExpect(status().isUnprocessableContent())
+        mockMvc.perform(delete("/accounts/{id}", source).param("reason", "Dong tai khoan")).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.message").value(MessageErrorAccount.CLOSE_NON_ZERO_BALANCE));
         putJson("/accounts/" + source, """
-                {"transactionLimit": 2000000, "accountStatus": "LOCKED"}""")
+                {"transactionLimit": 2000000, "accountStatus": "LOCKED", "statusReason": "Nghi ngo gian lan"}""")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accountStatus").value("LOCKED"));
         deposit(source, "1").andExpect(status().isUnprocessableContent())
@@ -154,7 +156,7 @@ class AccountTransactionApiTest {
         long destination = createAccount(cusNo, "1000000");
         deposit(source, "1000").andExpect(status().isCreated());
         putJson("/accounts/" + destination, """
-                {"transactionLimit": 1000000, "accountStatus": "LOCKED"}""")
+                {"transactionLimit": 1000000, "accountStatus": "LOCKED", "statusReason": "Nghi ngo gian lan"}""")
                 .andExpect(status().isOk());
 
         transfer(source, destination, "500").andExpect(status().isUnprocessableContent())
@@ -179,7 +181,7 @@ class AccountTransactionApiTest {
                 .andExpect(jsonPath("$.message").value(MessageErrorCustomer.HAS_OPEN_ACCOUNTS));
 
         withdraw(account, "9.99").andExpect(status().isCreated()); // 9.99 + phí 0.01 -> số dư 0
-        mockMvc.perform(delete("/accounts/{id}", account)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/accounts/{id}", account).param("reason", "Dong tai khoan")).andExpect(status().isNoContent());
         mockMvc.perform(delete("/customers/{id}", customerId)).andExpect(status().isNoContent());
 
         // Đã xóa: ẩn khỏi mọi API khách hàng, không mở thêm tài khoản được
@@ -208,12 +210,12 @@ class AccountTransactionApiTest {
     void close_empty_account_then_it_is_frozen() throws Exception {
         long account = createAccount(createCustomer(), "1000");
 
-        mockMvc.perform(delete("/accounts/{id}", account)).andExpect(status().isNoContent());
-        mockMvc.perform(delete("/accounts/{id}", account)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/accounts/{id}", account).param("reason", "Dong tai khoan")).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/accounts/{id}", account).param("reason", "Dong tai khoan")).andExpect(status().isNoContent());
 
         mockMvc.perform(get("/accounts/{id}", account)).andExpect(jsonPath("$.accountStatus").value("CLOSED"));
         putJson("/accounts/" + account, """
-                {"transactionLimit": 1000, "accountStatus": "ACTIVE"}""")
+                {"transactionLimit": 1000, "accountStatus": "ACTIVE", "statusReason": "Mo lai"}""")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.message").value(MessageErrorAccount.ACCOUNT_CLOSED));
     }
@@ -712,7 +714,7 @@ class AccountTransactionApiTest {
             case DEPOSIT -> deposit(op.account(), op.amount().toPlainString());
             case WITHDRAW -> withdraw(op.account(), op.amount().toPlainString());
             case TRANSFER -> transfer(op.account(), op.target(), op.amount().toPlainString());
-            case CLOSE -> mockMvc.perform(delete("/accounts/{id}", op.account()));
+            case CLOSE -> mockMvc.perform(delete("/accounts/{id}", op.account()).param("reason", "Dong tai khoan"));
         };
         MockHttpServletResponse response = actions.andReturn().getResponse();
         return new Result(op, response.getStatus(), response.getContentAsString(), startedAt);
@@ -936,7 +938,7 @@ class AccountTransactionApiTest {
 
     private static String accountUpdateBody(String transactionLimit, String status) {
         return """
-                {"transactionLimit": %s, "accountStatus": "%s"}""".formatted(transactionLimit, status);
+                {"transactionLimit": %s, "accountStatus": "%s", "statusReason": "Doi trang thai"}""".formatted(transactionLimit, status);
     }
 
     private static String describe(Result result) {

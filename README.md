@@ -10,6 +10,7 @@ Ngoài Spring Boot và các thư viện database (PostgreSQL driver, H2, Flyway)
 
 | Thư viện | Phiên bản | Dùng ở |
 |---|---|---|
+| Spring Security, OAuth2 Resource Server | theo Spring Boot | Xác thực bằng JWT: `core/config/SecurityConfig`, `core/config/JwtConfig`, `core/security/`, `auth/` |
 | springdoc-openapi (`springdoc-openapi-starter-webmvc-ui`) | 3.3.0 | Mọi controller, `core/config/OpenApiConfig` |
 | Apache POI (`poi-ooxml`) | 6.0.1 | `report/exporters/ExcelFinancialReportExporter` |
 | OpenPDF (`openpdf`) | 3.0.8 | `report/exporters/PdfFinancialReportExporter` |
@@ -25,6 +26,7 @@ mini-core-banking-api/
 ├── infra/                          Docker: Dockerfile, docker-compose.yml, .env.example
 ├── src/main/java/com/site/corebanking/
 │   ├── MiniCoreBankingApiApplication.java
+│   ├── auth/                       Đăng ký, đăng nhập, refresh token, đăng xuất
 │   ├── account/                    Khách hàng, tài khoản, danh mục tỉnh/thành
 │   ├── payment/                    Nộp/rút tiền, chuyển khoản, phí giao dịch
 │   ├── report/                     Thống kê, báo cáo tài chính, xuất Excel/PDF
@@ -62,8 +64,9 @@ Các module nghiệp vụ dùng chung một bố cục.
 
 | Folder | Chứa gì |
 |---|---|
-| `config/` | Cấu hình Spring, hiện có cấu hình OpenAPI/Swagger |
-| `entities/` | JPA entity ánh xạ các bảng `customers`, `accounts`, `transaction`, `transfers`, `provinces` |
+| `config/` | Cấu hình Spring: OpenAPI/Swagger, phân quyền theo URL (`SecurityConfig`), khóa ký JWT (`JwtConfig`) |
+| `security/` | Phát hành access token, kiểm tra phiên đăng nhập của token, chuyển lỗi 401/403 về định dạng lỗi chung |
+| `entities/` | JPA entity ánh xạ các bảng `customers`, `accounts`, `transaction`, `transfers`, `provinces`, `admins`, `admin_sessions`, `users`, `user_devices` |
 | `enums/` | Trạng thái và phân loại dùng chung: trạng thái/hạng tài khoản, loại giao dịch, vùng miền, phép so sánh cho tìm kiếm động |
 | `repositories/` | Spring Data JPA repository. `view/` là các interface nhận kết quả truy vấn tổng hợp (`GROUP BY`) |
 | `services/` | Service dùng chung: `CusNoGenerator` sinh mã khách hàng (`cusNo`) 12 chữ số, `SpecificationBuilder` ghép điều kiện `WHERE` động (chỉ thêm bộ lọc có giá trị) cho các API tìm kiếm nhiều bộ lọc |
@@ -78,6 +81,7 @@ Các exception nghiệp vụ, cùng một `@RestControllerAdvice` chuyển chún
 | Exception | HTTP status |
 |---|---|
 | `BusinessException` | 400 |
+| `UnauthorizedException` | 401 |
 | `ResourceNotFoundException` | 404 |
 | `UnprocessableEntityException` | 422 |
 
@@ -86,6 +90,7 @@ Các exception nghiệp vụ, cùng một `@RestControllerAdvice` chuyển chún
 
 | Module | Chức năng | Endpoint |
 |---|---|---|
+| `auth/` | Khách hàng tự đăng ký tài khoản đăng nhập, đăng nhập, refresh token, đăng xuất. Đăng nhập, refresh token, đăng xuất cho admin | `/auth`, `/auth/admin` |
 | `account/` | Khách hàng: tạo mới (tự sinh mã khách hàng `cusNo`), cập nhật, xoá mềm, tìm kiếm. Tài khoản: mở, đổi hạn mức giao dịch và trạng thái (khóa/mở khóa), đóng, tìm kiếm. Danh mục 34 tỉnh/thành | `/customers`, `/accounts`, `/provinces` |
 | `payment/` | Nộp tiền, rút tiền, chuyển khoản giữa 2 tài khoản, tính phí giao dịch, tra cứu lịch sử giao dịch | `/transactions` |
 | `report/` | Thống kê tài khoản theo hạng số dư, khách hàng theo tỉnh và vùng miền. Báo cáo tài chính theo kỳ, xuất file Excel/PDF | `/statistics`, `/reports` |
@@ -95,7 +100,12 @@ Request, response và quy tắc của từng API: xem [Tài liệu API](#tài-li
 
 ## Tài liệu API
 
-Khi app đang chạy, Swagger UI ở `http://localhost:8080/swagger-ui.html`, gọi thử được API ngay trên trình duyệt.
+Khi app đang chạy, Swagger UI ở `http://localhost:8080/swagger-ui.html`, gọi thử được API ngay trên trình duyệt. Chọn nhóm API ở ô **Select a definition** góc trên bên phải:
+
+| Nhóm | Gồm | OpenAPI JSON |
+|---|---|---|
+| User - Khách hàng | Đăng ký, đăng nhập, refresh, đăng xuất của khách hàng, `/auth/me`, `/provinces` | `/v3/api-docs/user` |
+| Admin - Quản trị | `/auth/admin/*`, `/auth/me` và mọi API nghiệp vụ | `/v3/api-docs/admin` |
 
 ### Quy ước chung
 
@@ -106,6 +116,19 @@ Khi app đang chạy, Swagger UI ở `http://localhost:8080/swagger-ui.html`, g�
 | Ngày | `yyyy-MM-dd`, vd `2026-12-31` |
 | Thời điểm | ISO-8601 theo giờ server, không kèm múi giờ, vd `2026-12-15T00:32:30.124611` |
 | Bộ lọc | Mọi bộ lọc của API danh sách đều không bắt buộc và kết hợp với nhau bằng AND. Khoảng từ–đến tính cả 2 đầu; khoảng ngày tính trọn ngày cuối. Cận "từ" lớn hơn cận "đến" thì trả `400` |
+
+#### Xác thực và phân quyền
+
+Gửi access token ở header của mỗi request: `Authorization: Bearer <accessToken>`. Trên Swagger UI, bấm **Authorize** rồi dán access token.
+
+| Ai gọi được | Endpoint |
+|---|---|
+| Không cần đăng nhập | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/admin/login`, `/auth/admin/refresh`, Swagger UI, `/actuator/health` |
+| `USER` (khách hàng) và `ADMIN` | `GET /auth/me`, `GET /provinces` |
+| Chỉ `USER` | `POST /auth/logout` |
+| Chỉ `ADMIN` | `POST /auth/admin/logout` và mọi endpoint còn lại |
+
+Các API nghiệp vụ chưa kiểm tra tài khoản có thuộc về người gọi hay không, nên chưa mở cho `USER`. Quy tắc nằm ở `core/config/SecurityConfig`.
 
 #### Phân trang
 
@@ -149,6 +172,8 @@ Mọi lỗi trả về cùng một định dạng:
 | 400 | Tham số trên URL sai kiểu, vd id không phải số | `id: invalid value` |
 | 400 | Thiếu tham số bắt buộc trên query string | `format: is required` |
 | 400 | Dữ liệu vi phạm ràng buộc: trùng email/SĐT/CCCD, khoảng lọc ngược, chuyển khoản cho chính mình... | `Email already exists` |
+| 401 | Thiếu access token, hoặc token sai, hết hạn, phiên đã đăng xuất | `Access token is missing, invalid or expired` |
+| 403 | Đã đăng nhập nhưng không có quyền gọi API này | `You do not have permission to access this resource` |
 | 404 | Không tìm thấy bản ghi, hoặc URL không tồn tại | `Customer ID not found` |
 | 405 | Sai HTTP method | `Request method 'PATCH' is not supported` |
 | 422 | Request hợp lệ nhưng trạng thái hiện tại không cho phép: tài khoản không `ACTIVE`, vượt hạn mức, không đủ số dư... | `Account is not active` |
@@ -158,6 +183,7 @@ Mọi lỗi trả về cùng một định dạng:
 
 | Enum | Giá trị |
 |---|---|
+| Loại thiết bị đăng nhập (`osType`) | `ANDROID`, `IOS`, `WEB` |
 | Trạng thái tài khoản (`accountStatus`) | `ACTIVE`, `LOCKED`, `CLOSED` |
 | Loại giao dịch (`transactionType`) | `DEPOSIT` (nộp tiền), `WITHDRAW` (rút tiền), `TRANSFER_OUT` (chuyển đi), `TRANSFER_IN` (nhận chuyển khoản) |
 | Hạng tài khoản (`tier`), theo số dư | `LOW` (dưới 10 triệu), `MEDIUM` (từ 10 triệu đến dưới 100 triệu), `HIGH` (từ 100 triệu) |
@@ -169,6 +195,14 @@ Mọi lỗi trả về cùng một định dạng:
 
 | Method | Endpoint | Chức năng | Thành công |
 |---|---|---|---|
+| POST | `/auth/register` | Khách hàng đăng ký tài khoản đăng nhập | 201 |
+| POST | `/auth/login` | Khách hàng đăng nhập | 200 |
+| POST | `/auth/refresh` | Đổi refresh token lấy cặp token mới | 200 |
+| POST | `/auth/logout` | Khách hàng đăng xuất | 204 |
+| POST | `/auth/admin/login` | Admin đăng nhập | 200 |
+| POST | `/auth/admin/refresh` | Admin đổi refresh token lấy cặp token mới | 200 |
+| POST | `/auth/admin/logout` | Admin đăng xuất | 204 |
+| GET | `/auth/me` | Xem người đang đăng nhập | 200 |
 | POST | `/customers` | Tạo khách hàng | 200 |
 | GET | `/customers/{id}` | Xem khách hàng | 200 |
 | PUT | `/customers/{id}` | Cập nhật khách hàng | 200 |
@@ -179,6 +213,7 @@ Mọi lỗi trả về cùng một định dạng:
 | PUT | `/accounts/{id}` | Đổi hạn mức và trạng thái tài khoản | 200 |
 | DELETE | `/accounts/{id}` | Đóng tài khoản | 204 |
 | GET | `/accounts` | Tìm kiếm tài khoản | 200 |
+| GET | `/accounts/{id}/status-history` | Lịch sử trạng thái tài khoản | 200 |
 | GET | `/provinces` | Danh mục tỉnh/thành | 200 |
 | POST | `/transactions/deposit` | Nộp tiền | 201 |
 | POST | `/transactions/withdraw` | Rút tiền | 201 |
@@ -190,6 +225,69 @@ Mọi lỗi trả về cùng một định dạng:
 | GET | `/statistics/customers/by-location` | Thống kê khách hàng theo địa bàn | 200 |
 | GET | `/reports/financial` | Báo cáo tài chính (JSON) | 200 |
 | GET | `/reports/financial/export` | Tải báo cáo tài chính (Excel/PDF) | 200 |
+
+### Xác thực (`/auth`)
+
+| Token | Thời hạn | Ghi chú |
+|---|---|---|
+| Access token | 15 phút (`app.auth.access-token-ttl`) | JWT ký HS512 (HMAC-SHA512) bằng `JWT_SECRET`, tối thiểu 64 byte |
+| Refresh token | Tính từ lúc đăng nhập, refresh không gia hạn thêm. Khách hàng: 7 ngày (`app.auth.refresh-token-ttl`). Admin: 12 giờ (`app.auth.admin-refresh-token-ttl`) | Chuỗi ngẫu nhiên, dùng được 1 lần. DB chỉ lưu SHA-256 |
+
+- Mỗi lần đăng nhập mở một phiên riêng (1 dòng trong `user_devices` với khách hàng, `admin_sessions` với admin), nên đăng nhập được trên nhiều thiết bị cùng lúc.
+- Mỗi request đều kiểm tra phiên trong DB: đăng xuất, khóa admin (`admin_status = 'LOCKED'`) hay xoá khách hàng có hiệu lực ngay, không chờ access token hết hạn.
+- Admin đầu tiên được tạo lúc khởi động từ biến môi trường `ADMIN_USERNAME`, `ADMIN_PASSWORD`, xem `infra/README.md`.
+
+#### `POST /auth/register`: khách hàng đăng ký
+
+| Field | Kiểu | Bắt buộc | Ràng buộc |
+|---|---|---|---|
+| `cusNo`, `cccd`, `phone` | string | Có | Phải khớp với cùng một khách hàng đã có trong hệ thống |
+| `username` | string | Có | 4–50 ký tự: chữ không dấu, số, `.` hoặc `_`. Không phân biệt hoa thường, lưu dạng chữ thường |
+| `password` | string | Có | 8–72 ký tự không dấu, không khoảng trắng, có ít nhất 1 chữ và 1 số |
+
+Mỗi khách hàng có tối đa 1 tài khoản đăng nhập. Chưa có bước xác minh OTP.
+
+Response `201`:
+
+```json
+{
+  "username": "nguyenvana",
+  "role": "USER",
+  "cusNo": "792001414458",
+  "fullName": "Nguyen Van A"
+}
+```
+
+| Status | `message` |
+|---|---|
+| 400 | Lỗi validate, `Customer information does not match`, `Customer already has a login`, `Username already exists` |
+
+#### `POST /auth/login` và `POST /auth/admin/login`: đăng nhập
+
+Khách hàng gửi `username`, `password`, `osType`; admin gửi `username`, `password`. Response `200`:
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzUxMiJ9...",
+  "tokenType": "Bearer",
+  "expiresIn": 900,
+  "refreshToken": "BhvbolwjZ1Ec4jq2E3B5KDm1rMCQyCpF-XXxdtJg1hE"
+}
+```
+
+Sai username hay sai mật khẩu đều trả `401 Username or password is incorrect`.
+
+#### `POST /auth/refresh` và `POST /auth/admin/refresh`: lấy token mới
+
+Body: `{"refreshToken": "..."}`. Trả cặp token mới theo cùng định dạng như đăng nhập; refresh token cũ hết dùng được. Token sai, đã dùng, hết hạn hoặc phiên đã đăng xuất: `401 Refresh token is invalid or expired`. Refresh token của khách hàng không dùng được ở endpoint của admin và ngược lại.
+
+#### `POST /auth/logout` và `POST /auth/admin/logout`: đăng xuất
+
+Không có body. Kết thúc phiên của access token đang dùng, các thiết bị khác không bị ảnh hưởng. Trả `204`.
+
+#### `GET /auth/me`: người đang đăng nhập
+
+Trả cùng định dạng như response đăng ký. Với admin chỉ có `username` và `role`.
 
 ### Khách hàng (`/customers`)
 
@@ -343,13 +441,16 @@ Không tìm thấy: `404 Account ID not found`.
 |---|---|---|---|
 | `transactionLimit` | number | Có | Như khi mở tài khoản |
 | `accountStatus` | string | Có | `ACTIVE`, `LOCKED` hoặc `CLOSED` |
+| `statusReason` | string | Khi trạng thái thay đổi | Lý do, tối đa 255 ký tự |
 
 - `ACTIVE` và `LOCKED` đổi qua lại tự do. Tài khoản `LOCKED` không nộp, rút, chuyển hay nhận chuyển khoản được.
 - Chuyển sang `CLOSED` chỉ khi số dư bằng 0. `CLOSED` là trạng thái cuối: tài khoản đã đóng không sửa được nữa.
+- Mỗi lần trạng thái thay đổi, hệ thống ghi 1 dòng vào lịch sử trạng thái trong cùng transaction. Chỉ đổi hạn mức thì không ghi và không cần `statusReason`.
 
 | Status | `message` |
 |---|---|
 | 400 | Lỗi validate, giá trị `accountStatus` không tồn tại (`Malformed request body`) |
+| 400 | `statusReason: Reason is required when the account status changes` |
 | 404 | `Account ID not found` |
 | 422 | `Account balance must be zero before closing`, `Account is closed and can no longer be changed` |
 
@@ -357,8 +458,11 @@ Không tìm thấy: `404 Account ID not found`.
 
 Chuyển tài khoản sang `CLOSED`; tài khoản và lịch sử giao dịch vẫn được giữ. Số dư phải bằng 0. Đóng một tài khoản đã đóng thì không làm gì và vẫn trả `204`.
 
+Tham số `reason` trên query string là bắt buộc, tối đa 255 ký tự, và được ghi vào lịch sử trạng thái. Ví dụ: `DELETE /accounts/1?reason=Khách hàng yêu cầu đóng`.
+
 | Status | `message` |
 |---|---|
+| 400 | `reason: Reason is required` |
 | 404 | `Account ID not found` |
 | 422 | `Account balance must be zero before closing` |
 
@@ -372,6 +476,32 @@ Chuyển tài khoản sang `CLOSED`; tài khoản và lịch sử giao dịch v�
 | `createdFrom`, `createdTo` | Ngày mở tài khoản |
 
 Kèm tham số phân trang. Khoảng ngược trả `400 minBalance must be less than or equal to maxBalance` hoặc `400 createdFrom must be before or equal to createdTo`.
+
+#### `GET /accounts/{id}/status-history`: lịch sử trạng thái
+
+Mọi lần đổi trạng thái của tài khoản, mới nhất trước, kèm tham số phân trang. Chỉ admin xem được. `changedBy` là username của admin thực hiện, lấy từ access token.
+
+```json
+{
+  "items": [
+    {
+      "accountId": 1,
+      "changedAt": "2026-12-15T11:30:12.482913",
+      "changedBy": "admin",
+      "id": 1,
+      "newStatus": "LOCKED",
+      "oldStatus": "ACTIVE",
+      "reason": "Nghi ngờ gian lận"
+    }
+  ],
+  "page": 1,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
+```
+
+Không tìm thấy tài khoản: `404 Account ID not found`.
 
 ### Tỉnh/thành (`/provinces`)
 
@@ -670,7 +800,7 @@ Nhận cùng tham số như `GET /reports/financial`, thêm `format` (bắt bu�
 | `PDF` | `application/pdf` | `financial-report_2026-12-01_2026-12-31.pdf` |
 
 ```bash
-curl -OJ "http://localhost:8080/reports/financial/export?fromDate=2026-12-01&toDate=2026-12-31&format=PDF"
+curl -OJ -H "Authorization: Bearer $TOKEN" "http://localhost:8080/reports/financial/export?fromDate=2026-12-01&toDate=2026-12-31&format=PDF"
 ```
 
 Lỗi giống `GET /reports/financial`, thêm `400 format: is required` khi thiếu `format` và `400 format: invalid value` khi `format` không phải `EXCEL` hay `PDF`.

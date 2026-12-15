@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import com.site.corebanking.core.enums.AccountStatusEnum;
 
@@ -19,5 +20,9 @@ public record UpdateAccountRequest(
 
         @Schema(description = "CLOSED chỉ khi số dư bằng 0; tài khoản đã CLOSED không sửa được nữa", example = "LOCKED")
         @NotNull(message = "Account status is required")
-        AccountStatusEnum accountStatus) {
+        AccountStatusEnum accountStatus,
+
+        @Schema(description = "Lý do đổi trạng thái, bắt buộc khi accountStatus khác trạng thái hiện tại", example = "Nghi ngờ gian lận")
+        @Size(max = 255, message = "Reason must be at most 255 characters")
+        String statusReason) {
 }

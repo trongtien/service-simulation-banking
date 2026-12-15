@@ -1,5 +1,7 @@
 package com.site.corebanking.account.controllers;
 
+import java.security.Principal;
+
 import jakarta.validation.Valid;
 
 import org.springdoc.core.annotations.ParameterObject;
@@ -18,9 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.site.corebanking.account.constants.MessageErrorAccount;
 import com.site.corebanking.account.constants.MessageErrorCustomer;
 import com.site.corebanking.account.dto.query.AccountSearchQuery;
+import com.site.corebanking.account.dto.query.CloseAccountQuery;
 import com.site.corebanking.account.dto.requests.CreateAccountRequest;
 import com.site.corebanking.account.dto.requests.UpdateAccountRequest;
 import com.site.corebanking.account.dto.responses.AccountResponse;
+import com.site.corebanking.account.dto.responses.AccountStatusHistoryResponse;
 import com.site.corebanking.account.services.AccountService;
 import com.site.corebanking.core.constants.MessageResponseCommon;
 import com.site.corebanking.core.exception.ErrorResponse;
@@ -68,7 +72,8 @@ public class AccountController {
     }
 
     @Operation(summary = "Update account", description = "Update transaction limit and status. ACTIVE <-> LOCKED is free; "
-            + "CLOSED requires zero balance and is final.")
+            + "CLOSED requires zero balance and is final. statusReason is required when the status changes, "
+            + "and the change is recorded in the status history.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = MessageResponseCommon.RESPONSE_SUCCESS, content = @Content(schema = @Schema(implementation = AccountResponse.class))),
             @ApiResponse(responseCode = "400", description = "Invalid request body", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -79,21 +84,25 @@ public class AccountController {
     @PutMapping("/{id}")
     public ResponseEntity<AccountResponse> update(
             @Parameter(description = "Id account", example = "1") @PathVariable Long id,
-            @Valid @RequestBody UpdateAccountRequest request) {
-        return ResponseEntity.ok(accountService.update(id, request));
+            @Valid @RequestBody UpdateAccountRequest request,
+            Principal principal) {
+        return ResponseEntity.ok(accountService.update(id, request, principal.getName()));
     }
 
     @Operation(summary = "Close account", description = "Soft delete: sets status to CLOSED (balance must be zero). "
             + "The account and its transaction history are kept. Closing an already closed account is a no-op.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Closed"),
+            @ApiResponse(responseCode = "400", description = "Missing or invalid reason", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = MessageErrorAccount.NOT_FOUND_ID, content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "422", description = MessageErrorAccount.CLOSE_NON_ZERO_BALANCE, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> close(
-            @Parameter(description = "Id account", example = "1") @PathVariable Long id) {
-        accountService.close(id);
+            @Parameter(description = "Id account", example = "1") @PathVariable Long id,
+            @ParameterObject @Valid @ModelAttribute CloseAccountQuery query,
+            Principal principal) {
+        accountService.close(id, query.reason(), principal.getName());
         return ResponseEntity.noContent().build();
     }
 
@@ -108,5 +117,18 @@ public class AccountController {
             @ParameterObject @Valid @ModelAttribute AccountSearchQuery query,
             @ParameterObject @Valid @ModelAttribute CommonPaginationQuery pagination) {
         return ResponseEntity.ok(accountService.getAll(query, pagination));
+    }
+
+    @Operation(summary = "Get account status history", description = "Every status change of the account with its reason and the admin "
+            + "who made it. Paged by page (from 1) and size, newest first (id DESC).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = MessageResponseCommon.RESPONSE_SUCCESS),
+            @ApiResponse(responseCode = "404", description = MessageErrorAccount.NOT_FOUND_ID, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @GetMapping("/{id}/status-history")
+    public ResponseEntity<PageResponse<AccountStatusHistoryResponse>> getStatusHistory(
+            @Parameter(description = "Id account", example = "1") @PathVariable Long id,
+            @ParameterObject @Valid @ModelAttribute CommonPaginationQuery pagination) {
+        return ResponseEntity.ok(accountService.getStatusHistory(id, pagination));
     }
 }

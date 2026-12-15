@@ -16,11 +16,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
+import com.site.corebanking.AdminMockMvcConfig;
 
 /**
  * Chạy thật qua HTTP -> service -> query trên H2 (schema từ Flyway). DB dùng chung với các test khác và dữ liệu
@@ -28,6 +30,7 @@ import com.jayway.jsonpath.JsonPath;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AdminMockMvcConfig.class)
 class StatisticsApiTest {
 
     private static final String TIER_URL = "/statistics/accounts/by-tier";
@@ -50,14 +53,14 @@ class StatisticsApiTest {
         deposit(high, "60000000");
         deposit(high, "40000000"); // đúng mốc HIGH, 2 giao dịch
         putJson("/accounts/" + high, """
-                {"transactionLimit": 1000000000, "accountStatus": "LOCKED"}""")
+                {"transactionLimit": 1000000000, "accountStatus": "LOCKED", "statusReason": "Nghi ngo gian lan"}""")
                 .andExpect(status().isOk()); // LOCKED vẫn được thống kê
 
         // Tài khoản đã đóng (số dư 0) và giao dịch của nó không được tính
         long closed = createAccount(cusNo);
         deposit(closed, "10");
         postJson("/transactions/withdraw", cashBody(closed, "9.99")).andExpect(status().isCreated());
-        mockMvc.perform(delete("/accounts/{id}", closed)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/accounts/{id}", closed).param("reason", "Dong tai khoan")).andExpect(status().isNoContent());
 
         String after = fetch(TIER_URL);
         assertThat(tierDelta(before, after, "LOW", "accountCount")).isEqualTo(1);

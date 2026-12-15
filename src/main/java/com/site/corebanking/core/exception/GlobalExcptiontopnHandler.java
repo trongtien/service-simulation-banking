@@ -1,6 +1,5 @@
 package com.site.corebanking.core.exception;
 
-import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,44 +22,50 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestControllerAdvice
-public class GlobalExcptiontopnHandler {
+public class GlobalExcptiontopnHandler extends GlobalExceptionAuthHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex,
             HttpServletRequest request) {
-        return builderErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI());
+        return ResponseErrorBuilder.builderErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(),
+                request.getRequestURI());
     }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusinesss(BusinessException ex,
             HttpServletRequest request) {
-        return builderErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI());
+        return ResponseErrorBuilder.builderErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(),
+                request.getRequestURI());
     }
 
     @ExceptionHandler(UnprocessableEntityException.class)
     public ResponseEntity<ErrorResponse> handleUnprocessable(UnprocessableEntityException ex,
             HttpServletRequest request) {
-        return builderErrorResponse(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), request.getRequestURI());
+        return ResponseErrorBuilder.builderErrorResponse(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(),
+                request.getRequestURI());
     }
 
     // vd: GET /accounts/abc -> id không phải số
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
             HttpServletRequest request) {
-        return builderErrorResponse(HttpStatus.BAD_REQUEST, ex.getName() + ": invalid value", request.getRequestURI());
+        return ResponseErrorBuilder.builderErrorResponse(HttpStatus.BAD_REQUEST, ex.getName() + ": invalid value",
+                request.getRequestURI());
     }
 
     // vd: GET /reports/financial/export không có ?format=
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex,
             HttpServletRequest request) {
-        return builderErrorResponse(HttpStatus.BAD_REQUEST, ex.getParameterName() + ": is required",
+        return ResponseErrorBuilder.builderErrorResponse(HttpStatus.BAD_REQUEST,
+                ex.getParameterName() + ": is required",
                 request.getRequestURI());
     }
 
     @ExceptionHandler({ HttpRequestMethodNotSupportedException.class, NoResourceFoundException.class })
     public ResponseEntity<ErrorResponse> handleRouting(Exception ex, HttpServletRequest request) {
         HttpStatusCode status = ((org.springframework.web.ErrorResponse) ex).getStatusCode();
-        return builderErrorResponse(HttpStatus.valueOf(status.value()), ex.getMessage(), request.getRequestURI());
+        return ResponseErrorBuilder.builderErrorResponse(HttpStatus.valueOf(status.value()), ex.getMessage(),
+                request.getRequestURI());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -70,13 +75,14 @@ public class GlobalExcptiontopnHandler {
                 .map(fieldError -> fieldError.getField() + ": " + fieldError.getDefaultMessage())
                 .collect(Collectors.joining("; "));
 
-        return builderErrorResponse(HttpStatus.BAD_REQUEST, message, request.getRequestURI());
+        return ResponseErrorBuilder.builderErrorResponse(HttpStatus.BAD_REQUEST, message, request.getRequestURI());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleNotReadable(HttpMessageNotReadableException ex,
             HttpServletRequest request) {
-        return builderErrorResponse(HttpStatus.BAD_REQUEST, "Malformed request body", request.getRequestURI());
+        return ResponseErrorBuilder.builderErrorResponse(HttpStatus.BAD_REQUEST, "Malformed request body",
+                request.getRequestURI());
     }
 
     @ExceptionHandler(Exception.class)
@@ -84,19 +90,7 @@ public class GlobalExcptiontopnHandler {
             HttpServletRequest request) {
         log.error("Unhandled exception on {} {}", request.getMethod(), request.getRequestURI(), ex);
 
-        return builderErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR,
+        return ResponseErrorBuilder.builderErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR,
                 MessageResponseCommon.RESPONSE_INTERNAL_ERROR_SEVER, request.getRequestURI());
-    }
-
-    private ResponseEntity<ErrorResponse> builderErrorResponse(HttpStatus status, String message, String path) {
-        ErrorResponse error = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(status.value())
-                .error(status.getReasonPhrase())
-                .message(message)
-                .path(path)
-                .build();
-
-        return ResponseEntity.status(status).body(error);
     }
 }
