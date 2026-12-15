@@ -1,0 +1,13 @@
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/AccountTransactionApiTest.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/MiniCoreBankingApiApplicationTests.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/account/services/AccountServiceTest.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/account/services/CustomerServiceTest.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/core/services/CusNoGeneratorTest.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/core/services/SpecificationBuilderTest.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/payment/services/TransactionServiceTest.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/payment/services/TransferServiceTest.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/report/controllers/ReportApiTest.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/report/controllers/StatisticsApiTest.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/report/exporters/FinancialReportExporterTest.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/report/services/FinancialReportServiceTest.java
+/home/kelvin/Developer/bvbank/service-simulation-banking/src/test/java/com/site/corebanking/report/services/StatisticsServiceTest.java

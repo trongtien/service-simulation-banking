@@ -1,0 +1,84 @@
+package com.site.corebanking.payment.services.impl;
+
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.site.corebanking.core.entities.AccountEntity;
+import com.site.corebanking.core.entities.TransactionEntity;
+import com.site.corebanking.core.enums.TransactionTypeEnum;
+import com.site.corebanking.core.exception.ResourceNotFoundException;
+import com.site.corebanking.core.repositories.TransactionRepository;
+import com.site.corebanking.core.services.SpecificationBuilder;
+import com.site.corebanking.core.utils.CommonPaginationQuery;
+import com.site.corebanking.core.utils.PageResponse;
+import com.site.corebanking.core.utils.RangeValidator;
+import com.site.corebanking.payment.constants.MessageErrorTransaction;
+import com.site.corebanking.payment.dto.query.TransactionSearchQuery;
+import com.site.corebanking.payment.dto.requests.CashTransactionRequest;
+import com.site.corebanking.payment.dto.responses.TransactionResponse;
+import com.site.corebanking.payment.mapper.TransactionMapper;
+import com.site.corebanking.payment.services.AccountLedger;
+import com.site.corebanking.payment.services.TransactionService;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Mỗi lệnh chạy trong 1 DB transaction: khóa tài khoản (SELECT ... FOR UPDATE)
+ * -> kiểm tra -> cập nhật số dư
+ * -> ghi bút toán. Lỗi ở bất kỳ bước nào thì rollback toàn bộ, không có trạng
+ * thái "trừ tiền nhưng chưa ghi".
+ * Chuyển khoản: xem TransferServiceImpl.
+ */
+@Service
+@RequiredArgsConstructor
+public class TransactionServiceImpl implements TransactionService {
+
+    private final TransactionRepository transactionRepository;
+    private final AccountLedger ledger;
+    private final TransactionMapper transactionMapper;
+
+    @Override
+    @Transactional
+    public TransactionResponse deposit(CashTransactionRequest request) {
+        return post(request, TransactionTypeEnum.DEPOSIT);
+    }
+
+    @Override
+    @Transactional
+    public TransactionResponse withdraw(CashTransactionRequest request) {
+        return post(request, TransactionTypeEnum.WITHDRAW);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TransactionResponse getById(Long transactionId) {
+        return transactionRepository.findById(transactionId)
+                .map(transactionMapper::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException(MessageErrorTransaction.NOT_FOUND_ID));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<TransactionResponse> getAll(TransactionSearchQuery query, CommonPaginationQuery pagination) {
+        RangeValidator.requireOrdered(query.minAmount(), query.maxAmount(),
+                MessageErrorTransaction.INVALID_AMOUNT_RANGE);
+        RangeValidator.requireOrdered(query.fromDate(), query.toDate(), MessageErrorTransaction.INVALID_DATE_RANGE);
+
+        Specification<TransactionEntity> filter = SpecificationBuilder.<TransactionEntity>builder()
+                .equal("account.id", query.accountId())
+                .equal("transactionType", query.transactionType())
+                .between("amount", query.minAmount(), query.maxAmount())
+                .betweenDates("transactionTime", query.fromDate(), query.toDate())
+                .build();
+
+        return PageResponse.from(transactionRepository
+                .findAll(filter, pagination.toPageable())
+                .map(transactionMapper::toResponse));
+    }
+
+    private TransactionResponse post(CashTransactionRequest request, TransactionTypeEnum type) {
+        AccountEntity account = ledger.lock(request.accountId(), MessageErrorTransaction.ACCOUNT_NOT_FOUND);
+        return transactionMapper.toResponse(ledger.post(account, type, request.amount(), request.location()));
+    }
+}

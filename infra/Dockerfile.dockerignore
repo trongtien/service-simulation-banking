@@ -1,0 +1,6 @@
+# Only send what the build needs (context is the project root)
+*
+!mvnw
+!.mvn
+!pom.xml
+!src

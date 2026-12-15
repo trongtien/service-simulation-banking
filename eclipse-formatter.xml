@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+    Eclipse/jdtls formatter profile for this project (Zed: lsp.jdtls ... java.format.settings.url).
+    Only the settings that differ from the Eclipse defaults are listed; everything else stays default.
+-->
+<profiles version="23">
+    <profile kind="CodeFormatterProfile" name="mini-core-banking" version="23">
+        <!-- 4 spaces, no tabs -->
+        <setting id="org.eclipse.jdt.core.formatter.tabulation.char" value="space"/>
+        <setting id="org.eclipse.jdt.core.formatter.tabulation.size" value="4"/>
+        <setting id="org.eclipse.jdt.core.formatter.indentation.size" value="4"/>
+
+        <!-- Record components: each annotation on its own line, then the type and name -->
+        <setting id="org.eclipse.jdt.core.formatter.insert_new_line_after_annotation_on_record_parameter" value="insert"/>
+        <!-- Record components: one per line when the header does not fit on one line (48 = wrap all, one per line) -->
+        <setting id="org.eclipse.jdt.core.formatter.alignment_for_record_components" value="48"/>
+    </profile>
+</profiles>
