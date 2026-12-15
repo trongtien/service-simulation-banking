@@ -64,12 +64,13 @@ Các module nghiệp vụ dùng chung một bố cục.
 
 | Folder | Chứa gì |
 |---|---|
-| `config/` | Cấu hình Spring: OpenAPI/Swagger, phân quyền theo URL (`SecurityConfig`), khóa ký JWT (`JwtConfig`) |
+| `annotation/` | Annotation phân quyền gắn trên controller: `@PublicEndpoint`, `@PrivateEndpoint`, `@RequireRole` (xem [Cách kiểm tra quyền](#cách-kiểm-tra-quyền)) |
+| `config/` | Cấu hình Spring: OpenAPI/Swagger, các filter chain bảo mật (`SecurityConfig`), khóa ký JWT (`JwtConfig`) |
 | `security/` | Phát hành access token, kiểm tra phiên đăng nhập của token, chuyển lỗi 401/403 về định dạng lỗi chung |
 | `entities/` | JPA entity ánh xạ các bảng `customers`, `accounts`, `transaction`, `transfers`, `provinces`, `admins`, `admin_devices`, `users`, `user_devices` |
 | `enums/` | Trạng thái và phân loại dùng chung: trạng thái/hạng tài khoản, loại giao dịch, vùng miền, phép so sánh cho tìm kiếm động |
 | `repositories/` | Spring Data JPA repository. `view/` là các interface nhận kết quả truy vấn tổng hợp (`GROUP BY`) |
-| `services/` | Service dùng chung: `CusNoGenerator` sinh mã khách hàng (`cusNo`) 12 chữ số, `SpecificationBuilder` ghép điều kiện `WHERE` động (chỉ thêm bộ lọc có giá trị) cho các API tìm kiếm nhiều bộ lọc |
+| `services/` | Service dùng chung: `CusNoGenerator` sinh mã khách hàng (`cusNo`) 12 chữ số, `SpecificationBuilder` ghép điều kiện `WHERE` động (chỉ thêm bộ lọc có giá trị) cho các API tìm kiếm nhiều bộ lọc, `SecurityEndpointAccessManagerService` đọc annotation phân quyền của API đang được gọi |
 | `utils/` | Tiện ích: phân trang theo số trang, OFFSET/LIMIT (`CommonPaginationQuery`, `PageResponse`), điều kiện lọc cho `SpecificationBuilder` (`GenericSpecification`, `SearchCriteria`), kiểm tra khoảng từ–đến (`RangeValidator`) |
 | `exception/` | Exception nghiệp vụ và xử lý lỗi tập trung (xem bên dưới) |
 | `constants/` | Message response dùng chung |
@@ -128,7 +129,55 @@ Gửi access token ở header của mỗi request: `Authorization: Bearer <acces
 | Chỉ `USER` | `POST /auth/logout`, `POST /accounts/{id}/lock`, `POST /accounts/{id}/unlock` |
 | Chỉ `ADMIN` | `POST /auth/admin/logout` và mọi endpoint còn lại |
 
-Trừ khóa và mở khóa tài khoản, các API nghiệp vụ chưa kiểm tra tài khoản có thuộc về người gọi hay không, nên chưa mở cho `USER`. Quy tắc nằm ở `core/config/SecurityConfig`.
+Trừ khóa và mở khóa tài khoản, các API nghiệp vụ chưa kiểm tra tài khoản có thuộc về người gọi hay không, nên chưa mở cho `USER`.
+
+#### Cách kiểm tra quyền
+
+**Trước đây: khai báo theo URL.** Mọi quy tắc viết tay trong `SecurityConfig`, tách rời khỏi controller:
+
+```java
+private static final String[] PUBLIC_PATHS = { "/auth/register", "/auth/login", "/auth/refresh", ... };
+
+.requestMatchers("/auth/logout").hasRole(RoleEnum.USER.name())
+.requestMatchers(HttpMethod.POST, "/accounts/*/lock", "/accounts/*/unlock").hasRole(RoleEnum.USER.name())
+.requestMatchers("/auth/me").authenticated()
+.requestMatchers(HttpMethod.GET, "/provinces").authenticated()
+.anyRequest().hasRole(RoleEnum.ADMIN.name())
+```
+
+Nhược điểm: đọc controller không biết ai được gọi; thêm API hay đổi URL phải nhớ sửa cả `SecurityConfig`.
+
+**Hiện tại: dùng custom annotation.** Quyền khai báo ngay trên controller, `SecurityConfig` không còn liệt kê URL của từng API:
+
+| Annotation | Cần token | Ai gọi được |
+|---|---|---|
+| `@PublicEndpoint` | Không | Tất cả |
+| `@PrivateEndpoint` | Có | Mọi role |
+| `@RequireRole(...)` | Có | Một trong các role được liệt kê |
+| Không gắn | Có | Chỉ `ADMIN` |
+
+```java
+@PublicEndpoint
+@PostMapping("/login")
+
+@RequireRole(RoleEnum.USER)
+@PostMapping("/logout")
+
+@RequireRole({ RoleEnum.ADMIN, RoleEnum.USER })
+@GetMapping("/{id}")
+```
+
+Với mỗi request, `SecurityEndpointAccessManagerService` tìm method của controller sẽ xử lý, rồi đọc annotation của method đó:
+
+1. `@PublicEndpoint`: cho qua, không đọc token.
+2. Các trường hợp còn lại: kiểm tra token trước (sai thì `401`), rồi tới role (không đủ quyền thì `403`). Cả hai bước chạy trước khi validate body.
+
+Quy tắc khi gắn:
+
+- Gắn được ở class hoặc method. Annotation trên method thay thế annotation trên class, không cộng dồn.
+- Một chỗ gắn nhiều annotation thì lấy cái chặt nhất: `@RequireRole`, `@PrivateEndpoint`, rồi `@PublicEndpoint`.
+- Không gắn `@PublicEndpoint` ở class, vì API thêm sau sẽ tự động thành public.
+- Swagger UI và `/actuator/health` không phải controller của project nên vẫn khai báo theo URL, ở `INFRA_PATHS` trong `SecurityConfig`.
 
 #### Phân trang
 
