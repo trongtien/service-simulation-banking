@@ -3,6 +3,7 @@ package com.site.corebanking.core.repositories;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -43,14 +44,14 @@ public interface SummaryTransactionByAnnualRepository extends Repository<Transac
             @Param("transactionTypes") List<String> transactionTypes);
 
     default SummaryTransactionByAnnualView execute(LocalDateTime fromDate, LocalDateTime toDate,
-            List<String> transactionTypes) {
+            List<TransactionTypeEnum> transactionTypes) {
         List<String> transactionQuery = List.of(
                 TransactionTypeEnum.DEPOSIT.name(),
                 TransactionTypeEnum.WITHDRAW.name(),
                 TransactionTypeEnum.TRANSFER_OUT.name());
 
-        if (!transactionTypes.isEmpty()) {
-            transactionQuery = transactionTypes;
+        if (transactionTypes != null) {
+            transactionQuery = transactionTypes.stream().filter(Objects::nonNull).map(Enum::name).toList();
         }
 
         return get(fromDate, toDate, transactionQuery);

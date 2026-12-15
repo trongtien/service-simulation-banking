@@ -63,5 +63,24 @@ services:
     ports:
       - "${APP_PORT:-8080}:8080"
 
+  # Chạy 1 lần rồi dừng: nạp dữ liệu mẫu khi DB còn trống
+  data-init:
+    image: postgres:18-alpine
+    container_name: corebanking-data-init
+    restart: "no"
+    depends_on:
+      app:
+        condition: service_started
+    environment:
+      INIT_EXAMPLE_DATA: ${INIT_EXAMPLE_DATA:-true}
+      APP_HEALTH_URL: http://app:8080/actuator/health/readiness
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-corebanking}
+      PGUSER: ${POSTGRES_USER:-corebanking}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-corebanking}
+    volumes:
+      - ./data-init-example:/data-init-example:ro
+    entrypoint: ["sh", "/data-init-example/init.sh"]
+
 volumes:
   db-data:

@@ -38,6 +38,6 @@ public class SummaryFinancialReportServiceImpl implements SummaryFinancialReport
                 .toList();
 
         return new SummaryFinancialReportResponse(from, to, balanceService.execute(), trends,
-                annualRepository.execute(range.fromDate(), range.toDate(), List.of()).getTotalFee());
+                annualRepository.execute(range.fromDate(), range.toDate(), null).getTotalFee());
     }
 }

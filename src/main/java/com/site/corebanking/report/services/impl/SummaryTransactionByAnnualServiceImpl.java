@@ -2,7 +2,6 @@ package com.site.corebanking.report.services.impl;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,11 +42,8 @@ public class SummaryTransactionByAnnualServiceImpl implements SummaryTransaction
             range = DateRangeBuilder.ofWithAnualType(ReportTimeAnnualTypeEnum.DAY).build();
         }
 
-        List<String> typeNames = transactionTypes == null ? List.of()
-                : transactionTypes.stream().filter(Objects::nonNull).map(Enum::name).toList();
-
         SummaryTransactionByAnnualView view = summaryTransactionByAnnualRepository.execute(range.fromDate(),
-                range.toDate(), typeNames);
+                range.toDate(), transactionTypes);
 
         return new SummaryTransactionByAnnualResponse(view.getTransactionCount(), view.getTotalAmount(),
                 view.getMaxAmount(), view.getMinAmount(), view.getAverageAmount(), view.getTotalFee());
