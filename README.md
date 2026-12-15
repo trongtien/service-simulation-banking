@@ -37,6 +37,7 @@ mini-core-banking-api/
 │   ├── application.properties      Cấu hình app, đọc biến môi trường DB_*
 │   └── db/migration/               Flyway migration
 ├── src/test/                       Unit test và API test, cùng cấu trúc package với main
+├── k6/                             Kiểm thử API và đo hiệu năng bằng k6
 ├── eclipse-formatter.xml           Quy tắc format code
 ├── pom.xml
 └── mvnw, mvnw.cmd                  Maven wrapper, không cần cài Maven
@@ -827,7 +828,7 @@ Trả về file tải xuống (`Content-Disposition: attachment`), tên dạng `
 | Số dư theo hạng | Số tài khoản chưa đóng và tổng số dư **hiện tại** theo từng hạng |
 | Xu hướng giao dịch | Số giao dịch và tổng tiền theo từng ngày trong kỳ, chỉ tính `DEPOSIT`, `WITHDRAW`, `TRANSFER_OUT`. Ngày không có giao dịch thì không có dòng |
 
-Tối đa 2 lượt xuất chạy cùng lúc, lượt tiếp theo phải chờ. Đổi bằng `app.report.max-concurrent-exports` (`-1` là không giới hạn).
+Tối đa 2 lượt xuất chạy cùng lúc, lượt tiếp theo phải chờ. Đổi bằng `app.report.max-concurrent-exports` (`-1` là không giới hạn). Lý do chọn giới hạn này: [Đo hiệu năng xuất file](#đo-hiệu-năng-xuất-file).
 
 ```bash
 curl -OJ -H "Authorization: Bearer $TOKEN" "http://localhost:8080/reports/financial/export?fromDate=2026-12-01&toDate=2026-12-31&format=PDF"
@@ -838,7 +839,24 @@ curl -OJ -H "Authorization: Bearer $TOKEN" "http://localhost:8080/reports/financ
 | 400 | `fromDate: is required`, `toDate: is required`, `format: invalid value` |
 | 400 | `fromDate must be before or equal to toDate` |
 
+## Đo hiệu năng xuất file
 
+Xuất Excel/PDF là tác vụ nặng, nên project đo bằng k6 xem nhiều người cùng xuất file có làm chậm các API khác không.
+
+**Bài test:** 8 người liên tục xuất PDF cả năm 2026, cùng lúc có 20 lượt/giây gọi `GET /customers`. App bật Virtual Threads, dữ liệu 10.723 giao dịch, chạy trên laptop 2 nhân 4 luồng. So sánh 2 cấu hình:
+
+- **B:** không giới hạn số lượt xuất chạy cùng lúc (`app.report.max-concurrent-exports=-1`)
+- **C:** tối đa 2 lượt, lượt tiếp theo phải chờ (mặc định của app)
+
+| Kết quả | B: không giới hạn | C: giới hạn 2 |
+|---|---:|---:|
+| `GET /customers` trong lúc xuất file, p95 | 604,6 ms | **24,2 ms** |
+| Xuất 1 file, p95 | 724,9 ms | **487,8 ms** |
+| Số file mỗi giây | 19,8 | **21,9** |
+
+Giới hạn 2 lượt giữ cho API khác không bị chậm, mà số file xuất được còn nhiều hơn, nên app dùng cấu hình C.
+
+Chi tiết máy đo, từng lần chạy, giải thích và cách chạy lại: **[Báo cáo đo hiệu năng xuất file](k6/report/README.md)**.
 
 ## Dữ liệu mẫu
 
