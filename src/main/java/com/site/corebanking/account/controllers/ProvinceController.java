@@ -27,10 +27,6 @@ public class ProvinceController {
     @Operation(summary = "List provinces", description = "34 provinces/cities; use 'code' as provinceCode when creating/updating a customer.")
     @GetMapping
     public ResponseEntity<List<ProvinceResponse>> getAll() {
-        List<ProvinceResponse> provinces = provinceService.getAll().stream()
-                .map(ProvinceResponse::from)
-                .toList();
-
-        return ResponseEntity.ok(provinces);
+        return ResponseEntity.ok(provinceService.getAll());
     }
 }

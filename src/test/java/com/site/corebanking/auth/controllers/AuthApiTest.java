@@ -39,6 +39,7 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -49,6 +50,7 @@ import com.site.corebanking.core.constants.MessageResponseCommon;
 import com.site.corebanking.core.entities.AdminEntity;
 import com.site.corebanking.core.repositories.AdminRepository;
 import com.site.corebanking.core.security.AccessTokenIssuer;
+import com.site.corebanking.core.services.RedisTemplateService;
 
 /**
  * Đi qua filter chain thật với token thật, khác các API test khác (mặc định có
@@ -73,6 +75,9 @@ class AuthApiTest {
     private AdminRepository adminRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
+    /** Không để test đọc/ghi vào Redis thật đang chạy trên máy. */
+    @MockitoBean
+    private RedisTemplateService redisTemplateService;
 
     private record Customer(long id, String cusNo, String cccd, String phone, String username) {
     }
