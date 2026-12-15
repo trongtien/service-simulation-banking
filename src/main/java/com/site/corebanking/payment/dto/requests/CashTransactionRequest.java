@@ -11,7 +11,6 @@ import jakarta.validation.constraints.Size;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** Nạp tiền / rút tiền trên 1 tài khoản. */
 public record CashTransactionRequest(
         @Schema(example = "1")
         @NotNull(message = "Account ID is required")

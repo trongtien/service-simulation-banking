@@ -9,7 +9,6 @@ import com.site.corebanking.payment.dto.responses.TransferResponse;
 
 @Component
 public class TransferMapper {
-    /** Phí của lệnh chuyển là phí bên chuyển trả, đã ghi trên bút toán TRANSFER_OUT. */
     public TransferEntity toEntity(TransferRequest request, TransactionEntity outgoing, TransactionEntity incoming) {
         TransferEntity transfer = new TransferEntity();
         transfer.setFromAccountId(request.fromAccountId());

@@ -739,16 +739,17 @@ Khoảng ngược trả `400 minAmount must be less than or equal to maxAmount` 
 
 ### Phí duy trì tài khoản (job hàng tháng)
 
-`MaintenanceFeeJob` (Spring `@Scheduled`) chạy lúc 01:00 ngày 1 hàng tháng, trừ 10.000 VND của mọi tài khoản `ACTIVE`. Mỗi lần trừ là 1 giao dịch `MAINTENANCE_FEE`, xem qua `GET /transactions?transactionType=MAINTENANCE_FEE`.
+`MaintenanceFeeJob` (Spring `@Scheduled`) chạy lúc 01:00 các ngày 1 đến 10 hàng tháng, trừ 10.000 VND của mọi tài khoản `ACTIVE`. Mỗi lần trừ là 1 giao dịch `MAINTENANCE_FEE`, xem qua `GET /transactions?transactionType=MAINTENANCE_FEE`.
 
 - Mỗi tài khoản chỉ bị trừ 1 lần mỗi tháng, kể cả khi job chạy lại hoặc chạy trên nhiều instance.
 - Tài khoản không đủ số dư, hoặc có hạn mức giao dịch nhỏ hơn mức phí, được bỏ qua và ghi log. Tài khoản `LOCKED`, `CLOSED` không bị trừ.
-- App tắt đúng lúc job chạy thì tháng đó không thu phí.
+- Chạy 10 ngày liên tiếp để thu bù: tài khoản thiếu số dư, hoặc ngày app bị tắt, được thử lại ở ngày kế tiếp. Hết ngày 10 mà chưa thu được thì bỏ qua tháng đó.
+- Tài khoản mở trong các ngày 1 đến 9 bị trừ phí ngay trong tháng đó.
 - Mức phí khai báo cố định trong `core/services/TransactionFreeService`, đổi phí phải sửa code và build lại. Lịch chạy vẫn đổi được bằng cấu hình.
 
 | Cấu hình | Mặc định | Ý nghĩa |
 |---|---|---|
-| `app.maintenance-fee.cron` | `0 0 1 1 * *` | Lịch chạy. Đặt `-` để tắt |
+| `app.maintenance-fee.cron` | `0 0 1 1-10 * *` | Lịch chạy. Đặt `-` để tắt |
 
 ### Thống kê (`/statistics`)
 

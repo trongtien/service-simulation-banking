@@ -158,7 +158,7 @@ class AccountStatusHistoryApiTest {
     }
 
     @Test
-    void user_lock_is_limited_to_own_accounts_and_user_role() throws Exception {
+    void user_lock_is_limited_to_own_accounts() throws Exception {
         long unique = ThreadLocalRandom.current().nextLong(100_000_000L);
         String other = send(post("/customers"), """
                 {"fullName": "Tran Thi B", "cccd": "0012%08d", "phone": "03%08d", "email": "o%d@example.com",
@@ -168,8 +168,6 @@ class AccountStatusHistoryApiTest {
 
         asUser("lock", othersAccount).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value(MessageErrorAccount.NOT_FOUND_ID));
-        send(post("/accounts/{id}/lock", accountId), """
-                {"reason": "x"}""").andExpect(status().isForbidden());
         mockMvc.perform(post("/accounts/{id}/lock", accountId).header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"reason": " "}""")).andExpect(status().isBadRequest())

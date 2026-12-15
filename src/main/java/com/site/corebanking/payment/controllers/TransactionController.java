@@ -37,11 +37,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
-/**
- * Giao dịch là sổ cái bất biến: không có API sửa / xóa (PUT, DELETE trả 405).
- * Sai sót được xử lý bằng một giao dịch bù trừ mới, lịch sử luôn khớp với số
- * dư.
- */
 @RestController
 @RequestMapping("/transactions")
 @RequireRole(RoleEnum.ADMIN)
