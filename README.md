@@ -53,7 +53,6 @@ Các module nghiệp vụ dùng chung một bố cục.
 | `dto/responses/` | Dữ liệu trả cho client. Entity không được trả thẳng ra ngoài |
 | `dto/query/` | Tham số lọc, tìm kiếm, phân trang lấy từ query string |
 | `mapper/` | Chuyển entity sang DTO và ngược lại |
-| `policies/` | Quy tắc nghiệp vụ tách riêng để dễ đổi và dễ test, vd biểu phí |
 | `exporters/` | Xuất dữ liệu ra file, vd báo cáo tài chính sang Excel và PDF |
 | `enums/` | Enum chỉ module này dùng, vd định dạng file và chu kỳ của báo cáo |
 | `handlers/` | Xử lý tác vụ nền của module, vd từng loại giao dịch định kỳ |
@@ -70,7 +69,7 @@ Các module nghiệp vụ dùng chung một bố cục.
 | `entities/` | JPA entity ánh xạ các bảng `customers`, `accounts`, `transaction`, `transfers`, `provinces`, `admins`, `admin_devices`, `users`, `user_devices` |
 | `enums/` | Trạng thái và phân loại dùng chung: trạng thái/hạng tài khoản, loại giao dịch, vùng miền, phép so sánh cho tìm kiếm động |
 | `repositories/` | Spring Data JPA repository. `view/` là các interface nhận kết quả truy vấn tổng hợp (`GROUP BY`) |
-| `services/` | Service dùng chung: `CusNoGenerator` sinh mã khách hàng (`cusNo`) 12 chữ số, `SpecificationBuilder` ghép điều kiện `WHERE` động (chỉ thêm bộ lọc có giá trị) cho các API tìm kiếm nhiều bộ lọc, `SecurityEndpointAccessManagerService` đọc annotation phân quyền của API đang được gọi |
+| `services/` | Service dùng chung: `CusNoGenerator` sinh mã khách hàng (`cusNo`) 12 chữ số, `SpecificationBuilder` ghép điều kiện `WHERE` động (chỉ thêm bộ lọc có giá trị) cho các API tìm kiếm nhiều bộ lọc, `SecurityEndpointAccessManagerService` đọc annotation phân quyền của API đang được gọi, `TransactionFreeService` khai báo mức phí và tính phí giao dịch |
 | `utils/` | Tiện ích: phân trang theo số trang, OFFSET/LIMIT (`CommonPaginationQuery`, `PageResponse`), điều kiện lọc cho `SpecificationBuilder` (`GenericSpecification`, `SearchCriteria`), kiểm tra khoảng từ–đến (`RangeValidator`) |
 | `exception/` | Exception nghiệp vụ và xử lý lỗi tập trung (xem bên dưới) |
 | `constants/` | Message response dùng chung |
@@ -596,8 +595,9 @@ Quy tắc chung của các thao tác làm thay đổi số dư:
 | Phí | Miễn phí | 0,1% `amount` | 0,05% `amount`, bên chuyển trả, bên nhận miễn phí |
 
 - Phí làm tròn 2 chữ số thập phân (HALF_UP), trừ thẳng vào số dư và ghi ở field `fee` của giao dịch.
+- Tỷ lệ phí khai báo cố định trong `core/services/TransactionFreeService`. Đổi phí phải sửa code và build lại.
 - Mỗi thao tác khóa dòng tài khoản (`SELECT ... FOR UPDATE`) cho tới hết DB transaction, nên 2 request cùng lúc trên một tài khoản không ghi đè số dư của nhau.
-- Mọi thay đổi số dư đi qua `AccountLedger.post` (module `payment`). Hàm này tự kiểm tra các quy tắc trên (`ACTIVE`, hạn mức với tiền ra, số dư sau giao dịch không âm), tính phí theo `TransactionFeePolicy` rồi ghi bút toán, nên luồng giao dịch mới không thể bỏ sót quy tắc.
+- Mọi thay đổi số dư đi qua `AccountLedger.post` (module `payment`). Hàm này tự kiểm tra các quy tắc trên (`ACTIVE`, hạn mức với tiền ra, số dư sau giao dịch không âm), tính phí theo `TransactionFreeService` (module `core`) rồi ghi bút toán, nên luồng giao dịch mới không thể bỏ sót quy tắc.
 
 #### `POST /transactions/deposit` và `POST /transactions/withdraw`: nộp tiền, rút tiền
 
@@ -739,15 +739,15 @@ Khoảng ngược trả `400 minAmount must be less than or equal to maxAmount` 
 
 ### Phí duy trì tài khoản (job hàng tháng)
 
-`MaintenanceFeeJob` (Spring `@Scheduled`) chạy lúc 01:00 ngày 1 hàng tháng, trừ phí của mọi tài khoản `ACTIVE`. Mỗi lần trừ là 1 giao dịch `MAINTENANCE_FEE`, xem qua `GET /transactions?transactionType=MAINTENANCE_FEE`.
+`MaintenanceFeeJob` (Spring `@Scheduled`) chạy lúc 01:00 ngày 1 hàng tháng, trừ 10.000 VND của mọi tài khoản `ACTIVE`. Mỗi lần trừ là 1 giao dịch `MAINTENANCE_FEE`, xem qua `GET /transactions?transactionType=MAINTENANCE_FEE`.
 
 - Mỗi tài khoản chỉ bị trừ 1 lần mỗi tháng, kể cả khi job chạy lại hoặc chạy trên nhiều instance.
 - Tài khoản không đủ số dư, hoặc có hạn mức giao dịch nhỏ hơn mức phí, được bỏ qua và ghi log. Tài khoản `LOCKED`, `CLOSED` không bị trừ.
 - App tắt đúng lúc job chạy thì tháng đó không thu phí.
+- Mức phí khai báo cố định trong `core/services/TransactionFreeService`, đổi phí phải sửa code và build lại. Lịch chạy vẫn đổi được bằng cấu hình.
 
 | Cấu hình | Mặc định | Ý nghĩa |
 |---|---|---|
-| `app.maintenance-fee.amount` | `10000` | Mức phí (VND) |
 | `app.maintenance-fee.cron` | `0 0 1 1 * *` | Lịch chạy. Đặt `-` để tắt |
 
 ### Thống kê (`/statistics`)
