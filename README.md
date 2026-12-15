@@ -68,7 +68,7 @@ Các module nghiệp vụ dùng chung một bố cục.
 | `security/` | Phát hành access token, kiểm tra phiên đăng nhập của token, chuyển lỗi 401/403 về định dạng lỗi chung |
 | `entities/` | JPA entity ánh xạ các bảng `customers`, `accounts`, `transaction`, `transfers`, `provinces`, `admins`, `admin_devices`, `users`, `user_devices` |
 | `enums/` | Trạng thái và phân loại dùng chung: trạng thái/hạng tài khoản, loại giao dịch, vùng miền, phép so sánh cho tìm kiếm động |
-| `repositories/` | Spring Data JPA repository. `view/` là các interface nhận kết quả truy vấn tổng hợp (`GROUP BY`) |
+| `repositories/` | Spring Data JPA repository. `view/` là các interface nhận kết quả truy vấn tổng hợp (`GROUP BY`). Mỗi thống kê có repository riêng tên `Summary...Repository`, trả thẳng interface kết quả trong `report/dto/responses/` |
 | `services/` | Service dùng chung: `CusNoGenerator` sinh mã khách hàng (`cusNo`) 12 chữ số, `SpecificationBuilder` ghép điều kiện `WHERE` động (chỉ thêm bộ lọc có giá trị) cho các API tìm kiếm nhiều bộ lọc, `SecurityEndpointAccessManagerService` đọc annotation phân quyền của API đang được gọi, `TransactionFreeService` khai báo mức phí và tính phí giao dịch |
 | `utils/` | Tiện ích: phân trang theo số trang, OFFSET/LIMIT (`CommonPaginationQuery`, `PageResponse`), điều kiện lọc cho `SpecificationBuilder` (`GenericSpecification`, `SearchCriteria`), kiểm tra khoảng từ–đến (`RangeValidator`) |
 | `exception/` | Exception nghiệp vụ và xử lý lỗi tập trung (xem bên dưới) |
@@ -93,7 +93,7 @@ Các exception nghiệp vụ, cùng một `@RestControllerAdvice` chuyển chún
 | `auth/` | Khách hàng tự đăng ký tài khoản đăng nhập, đăng nhập, refresh token, đăng xuất. Đăng nhập, refresh token, đăng xuất cho admin | `/auth`, `/auth/admin` |
 | `account/` | Khách hàng: tạo mới (tự sinh mã khách hàng `cusNo`), cập nhật, xoá mềm, tìm kiếm. Tài khoản: mở, đổi hạn mức giao dịch và trạng thái (khóa/mở khóa), đóng, tìm kiếm. Danh mục 34 tỉnh/thành | `/customers`, `/accounts`, `/provinces` |
 | `payment/` | Nộp tiền, rút tiền, chuyển khoản giữa 2 tài khoản, tính phí giao dịch, tra cứu lịch sử giao dịch | `/transactions` |
-| `report/` | Thống kê tài khoản theo hạng số dư, khách hàng theo tỉnh và vùng miền. Báo cáo tài chính theo kỳ, xuất file Excel/PDF | `/statistics`, `/reports` |
+| `report/` | Thống kê tài khoản và giao dịch theo hạng số dư, khách hàng theo tỉnh/thành. Báo cáo tài chính theo kỳ, xuất file Excel/PDF | `/statistics`, `/reports` |
 | `schedule/` | Giao dịch định kỳ: job tự động trừ phí duy trì tài khoản hàng tháng | Không có, chạy nền |
 
 Request, response và quy tắc của từng API: xem [Tài liệu API](#tài-liệu-api).
@@ -271,8 +271,8 @@ Mọi lỗi trả về cùng một định dạng:
 | GET | `/transactions/transfer/{id}` | Xem lệnh chuyển khoản | 200 |
 | GET | `/transactions/{id}` | Xem giao dịch | 200 |
 | GET | `/transactions` | Lịch sử giao dịch | 200 |
-| GET | `/statistics/accounts/by-tier` | Thống kê tài khoản theo hạng | 200 |
-| GET | `/statistics/customers/by-location` | Thống kê khách hàng theo địa bàn | 200 |
+| GET | `/statistics/total-account-transaction-by-tier` | Thống kê tài khoản và giao dịch theo hạng | 200 |
+| GET | `/statistics/total-customer-by-province` | Thống kê khách hàng theo tỉnh/thành | 200 |
 | GET | `/reports/financial` | Báo cáo tài chính (JSON) | 200 |
 | GET | `/reports/financial/export` | Tải báo cáo tài chính (Excel/PDF) | 200 |
 
@@ -753,60 +753,32 @@ Khoảng ngược trả `400 minAmount must be less than or equal to maxAmount` 
 
 ### Thống kê (`/statistics`)
 
-#### `GET /statistics/accounts/by-tier`: tài khoản và giao dịch theo hạng
+#### `GET /statistics/total-account-transaction-by-tier`: tài khoản và giao dịch theo hạng
 
 - Gom các tài khoản chưa đóng (`ACTIVE`, `LOCKED`) theo hạng của số dư hiện tại, kèm tổng số giao dịch của các tài khoản trong từng hạng.
 - Tài khoản `CLOSED` không được tính: số dư của chúng luôn bằng 0, nếu tính sẽ làm phình hạng `LOW`.
-- Luôn trả đủ 3 hạng; hạng không có tài khoản thì số lượng bằng 0. `maxBalance` của hạng cao nhất là `null`.
+- Luôn trả đủ 3 hạng theo thứ tự số dư tăng dần; hạng không có tài khoản thì số lượng bằng 0.
 
 ```json
-{
-  "tiers": [
-    { "tier": "LOW", "minBalance": 0, "maxBalance": 10000000, "accountCount": 1, "transactionCount": 2 },
-    { "tier": "MEDIUM", "minBalance": 10000000, "maxBalance": 100000000, "accountCount": 0, "transactionCount": 0 },
-    { "tier": "HIGH", "minBalance": 100000000, "maxBalance": null, "accountCount": 1, "transactionCount": 3 }
-  ],
-  "totalAccounts": 2,
-  "totalTransactions": 5
-}
+[
+  { "tier": "LOW", "accountCount": 1, "transactionCount": 2 },
+  { "tier": "MEDIUM", "accountCount": 0, "transactionCount": 0 },
+  { "tier": "HIGH", "accountCount": 1, "transactionCount": 3 }
+]
 ```
 
-#### `GET /statistics/customers/by-location`: khách hàng theo địa bàn
+#### `GET /statistics/total-customer-by-province`: khách hàng theo tỉnh/thành
 
-Số khách hàng (không tính khách hàng đã xoá) theo vùng miền, trong mỗi vùng chia tiếp theo tỉnh/thành. Luôn trả đủ 3 vùng và 34 tỉnh/thành; trong mỗi vùng, tỉnh đông khách hàng nhất đứng trước.
+Số khách hàng (không tính khách hàng đã xoá) theo tỉnh/thành, kèm vùng miền của tỉnh. Luôn trả đủ 34 tỉnh/thành, tỉnh đông khách hàng nhất đứng trước.
 
-Ví dụ, rút gọn còn 2 tỉnh mỗi vùng:
+Ví dụ, rút gọn còn 3 tỉnh:
 
 ```json
-{
-  "totalCustomers": 2,
-  "regions": [
-    {
-      "region": "NORTH",
-      "customerCount": 1,
-      "provinces": [
-        { "code": "01", "name": "Hà Nội", "customerCount": 1 },
-        { "code": "04", "name": "Cao Bằng", "customerCount": 0 }
-      ]
-    },
-    {
-      "region": "CENTRAL",
-      "customerCount": 0,
-      "provinces": [
-        { "code": "38", "name": "Thanh Hóa", "customerCount": 0 },
-        { "code": "40", "name": "Nghệ An", "customerCount": 0 }
-      ]
-    },
-    {
-      "region": "SOUTH",
-      "customerCount": 1,
-      "provinces": [
-        { "code": "79", "name": "TP. Hồ Chí Minh", "customerCount": 1 },
-        { "code": "75", "name": "Đồng Nai", "customerCount": 0 }
-      ]
-    }
-  ]
-}
+[
+  { "region": "SOUTH", "provinceCode": "79", "provinceName": "TP. Hồ Chí Minh", "customerCount": 2 },
+  { "region": "NORTH", "provinceCode": "01", "provinceName": "Hà Nội", "customerCount": 1 },
+  { "region": "CENTRAL", "provinceCode": "48", "provinceName": "Đà Nẵng", "customerCount": 0 }
+]
 ```
 
 ### Báo cáo tài chính (`/reports`)

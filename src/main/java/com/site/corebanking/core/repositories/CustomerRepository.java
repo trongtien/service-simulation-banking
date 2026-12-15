@@ -1,6 +1,5 @@
 package com.site.corebanking.core.repositories;
 
-import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -17,7 +16,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.site.corebanking.core.entities.CustomerEntity;
-import com.site.corebanking.core.repositories.view.ProvinceCustomerCountView;
 
 @Repository
 public interface CustomerRepository
@@ -53,13 +51,4 @@ public interface CustomerRepository
     boolean existsByEmailAndIdNot(String email, Long id);
 
     boolean existsByPhoneAndIdNot(String phone, Long id);
-
-    @Query("""
-            select p.code as provinceCode, p.name as provinceName, p.region as region, count(c.id) as customerCount
-            from ProvinceEntity p
-            left join CustomerEntity c on c.province = p and c.deleted = false
-            group by p.code, p.name, p.region
-            order by count(c.id) desc, p.code
-            """)
-    List<ProvinceCustomerCountView> countByProvince();
 }

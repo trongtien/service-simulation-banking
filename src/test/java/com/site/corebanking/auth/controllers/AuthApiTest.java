@@ -199,7 +199,8 @@ class AuthApiTest {
         Customer customer = registeredCustomer();
         String token = accessToken(body(login(customer.username(), PASSWORD)));
 
-        for (String url : List.of("/customers", "/accounts", "/transactions", "/statistics/accounts/by-tier")) {
+        for (String url : List.of("/customers", "/accounts", "/transactions",
+                "/statistics/total-account-transaction-by-tier", "/statistics/total-customer-by-province")) {
             mockMvc.perform(bearer(get(url), token)).andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.status").value(403))
                     .andExpect(jsonPath("$.message").value(MessageResponseCommon.RESPONSE_FORBIDDEN))

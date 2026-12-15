@@ -20,7 +20,6 @@ import org.springframework.stereotype.Repository;
 
 import com.site.corebanking.core.entities.AccountEntity;
 import com.site.corebanking.core.enums.AccountStatusEnum;
-import com.site.corebanking.core.repositories.view.AccountTierCountView;
 import com.site.corebanking.core.repositories.view.TierBalanceView;
 
 @Repository
@@ -49,33 +48,6 @@ public interface AccountRepository
 
     @Query("select a.id from AccountEntity a where a.accountStatus = :accountStatus order by a.id")
     List<Long> findIdsByAccountStatus(@Param("accountStatus") AccountStatusEnum accountStatus);
-
-    /**
-     * Số tài khoản chưa đóng và tổng số giao dịch của chúng, gom theo hạng số dư
-     * hiện tại (AccountTierEnum).
-     * Giao dịch được đếm sẵn theo account_id (đọc index idx_transaction_account_id)
-     * rồi mới join vào tài khoản:
-     * mỗi bảng chỉ quét 1 lần, không cần COUNT(DISTINCT) trên kết quả join.
-     * Tên hạng trong CASE phải khớp AccountTierEnum; hạng không có tài khoản nào
-     * thì không có dòng trả về.
-     */
-    @Query(value = """
-            SELECT tiered.tier AS tier,
-                   COUNT(*) AS accountCount,
-                   COALESCE(SUM(tiered.tx_count), 0) AS transactionCount
-            FROM (SELECT CASE WHEN a.balance >= :highMin THEN 'HIGH'
-                              WHEN a.balance >= :mediumMin THEN 'MEDIUM'
-                              ELSE 'LOW' END AS tier,
-                         tx.tx_count
-                  FROM accounts a
-                  LEFT JOIN (SELECT account_id, COUNT(*) AS tx_count
-                             FROM transaction
-                             GROUP BY account_id) tx ON tx.account_id = a.id
-                  WHERE a.account_status <> 'CLOSED') tiered
-            GROUP BY tiered.tier
-            """, nativeQuery = true)
-    List<AccountTierCountView> countByTier(@Param("mediumMin") BigDecimal mediumMin,
-            @Param("highMin") BigDecimal highMin);
 
     /**
      * Số tài khoản và tổng số dư tại thời điểm {@code at}, gom theo hạng số dư

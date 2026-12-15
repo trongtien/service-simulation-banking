@@ -2,11 +2,6 @@ package com.site.corebanking.core.enums;
 
 import java.math.BigDecimal;
 
-import lombok.Getter;
-import lombok.RequiredArgsConstructor;
-
-@Getter
-@RequiredArgsConstructor
 public enum AccountTierEnum {
     /** Dưới 10 triệu */
     LOW(BigDecimal.ZERO),
@@ -17,11 +12,21 @@ public enum AccountTierEnum {
 
     private final BigDecimal minBalance;
 
-    /**
-     * Mốc trên (không bao gồm) = mốc dưới của hạng kế tiếp; null với hạng cao nhất.
-     */
+    AccountTierEnum(BigDecimal minBalance) {
+        this.minBalance = minBalance;
+    }
+
+    public BigDecimal getMinBalance() {
+        return minBalance;
+    }
+
     public BigDecimal getMaxBalance() {
         AccountTierEnum[] tiers = values();
-        return ordinal() + 1 < tiers.length ? tiers[ordinal() + 1].minBalance : null;
+
+        if (ordinal() + 1 < tiers.length) {
+            return tiers[ordinal() + 1].minBalance;
+        }
+
+        return null;
     }
 }

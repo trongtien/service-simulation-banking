@@ -33,15 +33,15 @@ import com.site.corebanking.AdminMockMvcConfig;
 @Import(AdminMockMvcConfig.class)
 class StatisticsApiTest {
 
-    private static final String TIER_URL = "/statistics/accounts/by-tier";
-    private static final String LOCATION_URL = "/statistics/customers/by-location";
+    private static final String TIER_URL = "/statistics/total-account-transaction-by-tier";
+    private static final String PROVINCE_URL = "/statistics/total-customer-by-province";
     private static final AtomicInteger SEQ = new AtomicInteger(ThreadLocalRandom.current().nextInt(10_000_000));
 
     @Autowired
     private MockMvc mockMvc;
 
     @Test
-    void accounts_by_tier_classifies_open_accounts_by_current_balance() throws Exception {
+    void total_account_transaction_by_tier_classifies_open_accounts_by_current_balance() throws Exception {
         String before = fetch(TIER_URL);
         String cusNo = JsonPath.read(createCustomer("79"), "$.cusNo");
 
@@ -69,14 +69,9 @@ class StatisticsApiTest {
         assertThat(tierDelta(before, after, "MEDIUM", "transactionCount")).isEqualTo(1);
         assertThat(tierDelta(before, after, "HIGH", "accountCount")).isEqualTo(1);
         assertThat(tierDelta(before, after, "HIGH", "transactionCount")).isEqualTo(2);
-        assertThat(delta(before, after, "$.totalAccounts")).isEqualTo(3);
-        assertThat(delta(before, after, "$.totalTransactions")).isEqualTo(4);
 
-        // Đủ mọi hạng theo thứ tự số dư, kèm mốc
-        assertThat(JsonPath.<List<String>>read(after, "$.tiers[*].tier")).containsExactly("LOW", "MEDIUM", "HIGH");
-        assertThat(JsonPath.<Number>read(after, "$.tiers[0].maxBalance").longValue()).isEqualTo(10_000_000L);
-        assertThat(JsonPath.<Number>read(after, "$.tiers[2].minBalance").longValue()).isEqualTo(100_000_000L);
-        assertThat(JsonPath.<Object>read(after, "$.tiers[2].maxBalance")).isNull();
+        // Đủ mọi hạng theo thứ tự số dư
+        assertThat(JsonPath.<List<String>>read(after, "$[*].tier")).containsExactly("LOW", "MEDIUM", "HIGH");
 
         // Hạng theo số dư hiện tại: rút 1 đồng (phí làm tròn về 0) -> MEDIUM rơi xuống LOW, mang theo giao dịch
         postJson("/transactions/withdraw", cashBody(medium, "1")).andExpect(status().isCreated());
@@ -88,8 +83,8 @@ class StatisticsApiTest {
     }
 
     @Test
-    void customers_by_location_counts_per_region_and_province() throws Exception {
-        String before = fetch(LOCATION_URL);
+    void total_customer_by_province_counts_active_customers() throws Exception {
+        String before = fetch(PROVINCE_URL);
 
         createCustomer("01"); // Hà Nội - NORTH
         createCustomer("01");
@@ -97,22 +92,18 @@ class StatisticsApiTest {
         long deleted = id(createCustomer("48"));
         mockMvc.perform(delete("/customers/{id}", deleted)).andExpect(status().isNoContent());
 
-        String after = fetch(LOCATION_URL);
-        assertThat(delta(before, after, "$.totalCustomers")).isEqualTo(3);
-        assertThat(regionDelta(before, after, "NORTH")).isEqualTo(2);
-        assertThat(regionDelta(before, after, "CENTRAL")).isEqualTo(1);
-        assertThat(regionDelta(before, after, "SOUTH")).isZero();
+        String after = fetch(PROVINCE_URL);
         assertThat(provinceDelta(before, after, "01")).isEqualTo(2);
-        assertThat(provinceDelta(before, after, "48")).isEqualTo(1);
+        assertThat(provinceDelta(before, after, "48")).isEqualTo(1); // khách hàng đã xóa không được tính
+        assertThat(provinceDelta(before, after, "79")).isZero();
 
-        // Đủ 3 vùng, đủ 34 tỉnh (kể cả tỉnh chưa có khách hàng); trong mỗi vùng tỉnh đông nhất trước
-        assertThat(JsonPath.<List<String>>read(after, "$.regions[*].region"))
-                .containsExactly("NORTH", "CENTRAL", "SOUTH");
-        assertThat(JsonPath.<List<String>>read(after, "$.regions[*].provinces[*].code")).hasSize(34);
-        for (int i = 0; i < 3; i++) {
-            List<Integer> counts = JsonPath.read(after, "$.regions[" + i + "].provinces[*].customerCount");
-            assertThat(counts).isSortedAccordingTo(Comparator.reverseOrder());
-        }
+        // Đủ 34 tỉnh (kể cả tỉnh chưa có khách hàng), tỉnh đông nhất trước, kèm tên và vùng miền
+        List<Integer> counts = JsonPath.read(after, "$[*].customerCount");
+        assertThat(counts).hasSize(34).isSortedAccordingTo(Comparator.reverseOrder());
+        assertThat(JsonPath.<List<String>>read(after, "$[?(@.provinceCode == '01')].provinceName"))
+                .containsExactly("Hà Nội");
+        assertThat(JsonPath.<List<String>>read(after, "$[?(@.provinceCode == '01')].region"))
+                .containsExactly("NORTH");
     }
 
     /** Trả về JSON của khách hàng vừa tạo. */
@@ -156,15 +147,11 @@ class StatisticsApiTest {
     }
 
     private static long tierDelta(String before, String after, String tier, String field) {
-        return delta(before, after, "$.tiers[?(@.tier == '" + tier + "')]." + field);
-    }
-
-    private static long regionDelta(String before, String after, String region) {
-        return delta(before, after, "$.regions[?(@.region == '" + region + "')].customerCount");
+        return delta(before, after, "$[?(@.tier == '" + tier + "')]." + field);
     }
 
     private static long provinceDelta(String before, String after, String code) {
-        return delta(before, after, "$.regions[*].provinces[?(@.code == '" + code + "')].customerCount");
+        return delta(before, after, "$[?(@.provinceCode == '" + code + "')].customerCount");
     }
 
     // Path trả về 1 số, hoặc danh sách đúng 1 phần tử khi có filter [?(...)]
