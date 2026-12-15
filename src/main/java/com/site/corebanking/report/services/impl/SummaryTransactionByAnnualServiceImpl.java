@@ -11,6 +11,7 @@ import com.site.corebanking.core.enums.ReportTimeAnnualTypeEnum;
 import com.site.corebanking.core.enums.TransactionTypeEnum;
 import com.site.corebanking.core.exception.BusinessException;
 import com.site.corebanking.core.repositories.SummaryTransactionByAnnualRepository;
+import com.site.corebanking.core.repositories.SummaryTransactionByAnnualRepository.SummaryTransactionByAnnualView;
 import com.site.corebanking.core.services.DateRangeBuilder;
 import com.site.corebanking.core.services.DateRangeBuilder.DateRange;
 import com.site.corebanking.report.constants.MessageErrorReport;
@@ -45,7 +46,10 @@ public class SummaryTransactionByAnnualServiceImpl implements SummaryTransaction
         List<String> typeNames = transactionTypes == null ? List.of()
                 : transactionTypes.stream().filter(Objects::nonNull).map(Enum::name).toList();
 
-        return summaryTransactionByAnnualRepository.execute(range.fromDate(),
+        SummaryTransactionByAnnualView view = summaryTransactionByAnnualRepository.execute(range.fromDate(),
                 range.toDate(), typeNames);
+
+        return new SummaryTransactionByAnnualResponse(view.getTransactionCount(), view.getTotalAmount(),
+                view.getMaxAmount(), view.getMinAmount(), view.getAverageAmount(), view.getTotalFee());
     }
 }

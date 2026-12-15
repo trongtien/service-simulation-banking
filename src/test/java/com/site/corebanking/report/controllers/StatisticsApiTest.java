@@ -30,6 +30,8 @@ import com.jayway.jsonpath.JsonPath;
 import com.site.corebanking.AdminMockMvcConfig;
 import com.site.corebanking.core.enums.ReportTimeAnnualTypeEnum;
 import com.site.corebanking.report.constants.MessageErrorReport;
+import com.site.corebanking.report.dto.responses.SummaryFinancialReportResponse;
+import com.site.corebanking.report.services.SummaryFinancialReportService;
 
 /**
  * Chạy thật qua HTTP -> service -> query trên H2 (schema từ Flyway). DB dùng chung với các test khác và dữ liệu
@@ -50,6 +52,9 @@ class StatisticsApiTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private SummaryFinancialReportService summaryFinancialReportService;
 
     @Test
     void total_account_transaction_by_tier_classifies_open_accounts_by_current_balance() throws Exception {
@@ -80,6 +85,7 @@ class StatisticsApiTest {
         assertThat(tierDelta(before, after, "MEDIUM", "transactionCount")).isEqualTo(1);
         assertThat(tierDelta(before, after, "HIGH", "accountCount")).isEqualTo(1);
         assertThat(tierDelta(before, after, "HIGH", "transactionCount")).isEqualTo(2);
+        assertThat(tierDelta(before, after, "HIGH", "totalBalance")).isEqualTo(100_000_000); // 2 giao dịch, số dư tính 1 lần
 
         // Đủ mọi hạng theo thứ tự số dư
         assertThat(JsonPath.<List<String>>read(after, "$[*].tier")).containsExactly("LOW", "MEDIUM", "HIGH");
@@ -144,6 +150,29 @@ class StatisticsApiTest {
         assertThat(number(fetch(range + "DEPOSIT,WITHDRAW"), "$.totalAmount")).isEqualTo(3_000_000);
         assertThat(number(fetch(range + "DEPOSIT,"), "$.transactionCount")).isEqualTo(1);
         assertThat(fetch(range)).isEqualTo(json);
+    }
+
+    @Test
+    @Transactional // giao dịch mẫu năm 2001 được rollback sau test
+    void summary_financial_report_returns_balance_daily_trend_and_fee() throws Exception {
+        long account = createAccount(JsonPath.read(createCustomer("79"), "$.cusNo"));
+        insertTransaction(account, "DEPOSIT", "1000000", "0", "2001-12-10 00:00:00");
+        insertTransaction(account, "WITHDRAW", "2000000", "2000", "2001-12-10 10:00:00");
+        insertTransaction(account, "TRANSFER_OUT", "3000000", "1500", "2001-12-16 23:59:59.999999");
+        insertTransaction(account, "TRANSFER_IN", "3000000", "0", "2001-12-16 10:00:00"); // không tính
+        insertTransaction(account, "DEPOSIT", "5000000", "0", "2001-12-17 00:00:00"); // sau kỳ
+
+        SummaryFinancialReportResponse report = summaryFinancialReportService.execute(
+                LocalDate.parse("2001-12-10"), LocalDate.parse("2001-12-16"));
+
+        assertThat(report.balances()).hasSize(3);
+        assertThat(report.totalFee()).isEqualByComparingTo("3500");
+        assertThat(report.trends()).hasSize(2); // ngày không có giao dịch thì không có dòng
+        assertThat(report.trends().get(0).transactionDate()).isEqualTo("2001-12-10");
+        assertThat(report.trends().get(0).transactionCount()).isEqualTo(2);
+        assertThat(report.trends().get(0).totalAmount()).isEqualByComparingTo("3000000");
+        assertThat(report.trends().get(1).transactionDate()).isEqualTo("2001-12-16");
+        assertThat(report.trends().get(1).totalAmount()).isEqualByComparingTo("3000000");
     }
 
     @Test

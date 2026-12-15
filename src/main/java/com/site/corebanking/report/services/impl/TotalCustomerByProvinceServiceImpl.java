@@ -19,6 +19,9 @@ public class TotalCustomerByProvinceServiceImpl implements TotalCustomerByProvin
     @Override
     @Transactional(readOnly = true)
     public List<TotalCustomerByProvinceResponse> execute() {
-        return summaryCustomerByProvinceRepository.execute();
+        return summaryCustomerByProvinceRepository.execute().stream()
+                .map(view -> new TotalCustomerByProvinceResponse(view.getRegion(), view.getProvinceCode(),
+                        view.getProvinceName(), view.getCustomerCount()))
+                .toList();
     }
 }

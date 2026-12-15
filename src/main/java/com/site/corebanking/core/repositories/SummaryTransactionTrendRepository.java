@@ -3,6 +3,7 @@ package com.site.corebanking.core.repositories;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -30,7 +31,7 @@ public interface SummaryTransactionTrendRepository extends Repository<Transactio
             GROUP BY    CAST(t.transaction_time AS DATE)
             ORDER BY    transaction_date
             """, nativeQuery = true)
-    SummaryTransactionTrendView get(
+    List<SummaryTransactionTrendView> get(
             @Param("fromDate") LocalDateTime fromDate,
             @Param("toDate") LocalDateTime toDate);
 }

@@ -756,15 +756,15 @@ Khoảng ngược trả `400 minAmount must be less than or equal to maxAmount` 
 
 #### `GET /statistics/total-account-transaction-by-tier`: tài khoản và giao dịch theo hạng
 
-- Gom các tài khoản chưa đóng (`ACTIVE`, `LOCKED`) theo hạng của số dư hiện tại, kèm tổng số giao dịch của các tài khoản trong từng hạng.
+- Gom các tài khoản chưa đóng (`ACTIVE`, `LOCKED`) theo hạng của số dư hiện tại, kèm tổng số dư và tổng số giao dịch của các tài khoản trong từng hạng.
 - Tài khoản `CLOSED` không được tính: số dư của chúng luôn bằng 0, nếu tính sẽ làm phình hạng `LOW`.
 - Luôn trả đủ 3 hạng theo thứ tự số dư tăng dần; hạng không có tài khoản thì số lượng bằng 0.
 
 ```json
 [
-  { "tier": "LOW", "accountCount": 1, "transactionCount": 2 },
-  { "tier": "MEDIUM", "accountCount": 0, "transactionCount": 0 },
-  { "tier": "HIGH", "accountCount": 1, "transactionCount": 3 }
+  { "tier": "LOW", "accountCount": 1, "totalBalance": 2150000.50, "transactionCount": 2 },
+  { "tier": "MEDIUM", "accountCount": 0, "totalBalance": 0, "transactionCount": 0 },
+  { "tier": "HIGH", "accountCount": 1, "totalBalance": 116998000.00, "transactionCount": 3 }
 ]
 ```
 

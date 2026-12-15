@@ -1,5 +1,6 @@
 package com.site.corebanking.core.repositories;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -9,27 +10,39 @@ import org.springframework.data.repository.query.Param;
 
 import com.site.corebanking.core.entities.TransactionEntity;
 import com.site.corebanking.core.enums.TransactionTypeEnum;
-import com.site.corebanking.report.dto.responses.SummaryTransactionByAnnualResponse;
 
 public interface SummaryTransactionByAnnualRepository extends Repository<TransactionEntity, Long> {
+    public interface SummaryTransactionByAnnualView {
+        long getTransactionCount();
+
+        BigDecimal getTotalAmount();
+
+        BigDecimal getMaxAmount();
+
+        BigDecimal getMinAmount();
+
+        BigDecimal getAverageAmount();
+
+        BigDecimal getTotalFee();
+    }
+
     @Query(value = """
             SELECT  COUNT(*) AS transactionCount,
                     COALESCE(SUM(t.amount), 0) AS totalAmount,
                     MAX(t.amount) AS maxAmount,
                     MIN(t.amount) AS minAmount,
                     ROUND(AVG(t.amount), 2) AS averageAmount,
-                    COALESCE(SUM(t.fee), 0) AS totalFee,
-                    COALESCE(SUM(a.balance), 0) AS total_balance
+                    COALESCE(SUM(t.fee), 0) AS totalFee
             FROM    transaction t
             WHERE   t.transaction_time >= :fromDate
               AND   t.transaction_time <= :toDate
               AND   t.transaction_type IN (:transactionTypes)
             """, nativeQuery = true)
-    SummaryTransactionByAnnualResponse get(@Param("fromDate") LocalDateTime fromDate,
+    SummaryTransactionByAnnualView get(@Param("fromDate") LocalDateTime fromDate,
             @Param("toDate") LocalDateTime toDate,
             @Param("transactionTypes") List<String> transactionTypes);
 
-    default SummaryTransactionByAnnualResponse execute(LocalDateTime fromDate, LocalDateTime toDate,
+    default SummaryTransactionByAnnualView execute(LocalDateTime fromDate, LocalDateTime toDate,
             List<String> transactionTypes) {
         List<String> transactionQuery = List.of(
                 TransactionTypeEnum.DEPOSIT.name(),

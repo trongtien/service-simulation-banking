@@ -6,9 +6,19 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
 import com.site.corebanking.core.entities.ProvinceEntity;
-import com.site.corebanking.report.dto.responses.TotalCustomerByProvinceResponse;
+import com.site.corebanking.core.enums.RegionEnum;
 
 public interface SummaryCustomerByProvinceRepository extends Repository<ProvinceEntity, String> {
+    public interface ProvinceCustomerView {
+        RegionEnum getRegion();
+
+        String getProvinceCode();
+
+        String getProvinceName();
+
+        long getCustomerCount();
+    }
+
     @Query(value = """
             SELECT 		provinces.
                         code as provinceCode,
@@ -23,9 +33,9 @@ public interface SummaryCustomerByProvinceRepository extends Repository<Province
             ORDER BY    customerCount DESC
             """, nativeQuery = true)
 
-    List<TotalCustomerByProvinceResponse> get();
+    List<ProvinceCustomerView> get();
 
-    default List<TotalCustomerByProvinceResponse> execute() {
+    default List<ProvinceCustomerView> execute() {
         return get();
     }
 }

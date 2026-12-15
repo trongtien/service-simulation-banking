@@ -19,6 +19,9 @@ public class TotalAccountTransactionByTierServiceImpl implements TotalAccountTra
     @Override
     @Transactional(readOnly = true)
     public List<TotalAccountTransactionByTierResponse> execute() {
-        return summaryTotalAccountTransactionByTierRepository.execute();
+        return summaryTotalAccountTransactionByTierRepository.execute().stream()
+                .map(view -> new TotalAccountTransactionByTierResponse(view.getTier(), view.getAccountCount(),
+                        view.getTotalBalance(), view.getTransactionCount()))
+                .toList();
     }
 }
