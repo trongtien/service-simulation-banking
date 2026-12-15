@@ -13,6 +13,7 @@ import com.site.corebanking.account.dto.responses.CustomerResponse;
 import com.site.corebanking.account.mapper.CustomerMapper;
 import com.site.corebanking.account.services.CustomerService;
 import com.site.corebanking.core.entities.CustomerEntity;
+import com.site.corebanking.core.entities.CustomerTypeEntity;
 import com.site.corebanking.core.entities.ProvinceEntity;
 import com.site.corebanking.core.enums.AccountStatusEnum;
 import com.site.corebanking.core.exception.BusinessException;
@@ -20,6 +21,7 @@ import com.site.corebanking.core.exception.ResourceNotFoundException;
 import com.site.corebanking.core.exception.UnprocessableEntityException;
 import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.CustomerRepository;
+import com.site.corebanking.core.repositories.CustomerTypeRepository;
 import com.site.corebanking.core.repositories.ProvinceRepository;
 import com.site.corebanking.core.services.CusNoGenerator;
 import com.site.corebanking.core.services.SpecificationBuilder;
@@ -36,6 +38,7 @@ public class CustomerServiceImpl implements CustomerService {
     private final CustomerRepository customerRepository;
     private final CustomerMapper customerMapper;
     private final ProvinceRepository provinceRepository;
+    private final CustomerTypeRepository customerTypeRepository;
     private final AccountRepository accountRepository;
     private final CusNoGenerator cusNoGenerator;
 
@@ -55,8 +58,9 @@ public class CustomerServiceImpl implements CustomerService {
         }
 
         ProvinceEntity province = findProvince(customerRequest.provinceCode());
+        CustomerTypeEntity customerType = findCustomerType(customerRequest.customerTypeCode());
         String cusNo = cusNoGenerator.generate(customerRequest.cccd(), customerRequest.phone(), province.getCode());
-        CustomerEntity newCustomer = customerMapper.toEntity(customerRequest, province, cusNo);
+        CustomerEntity newCustomer = customerMapper.toEntity(customerRequest, province, cusNo, customerType);
 
         try {
             return customerRepository.save(newCustomer);
@@ -86,7 +90,8 @@ public class CustomerServiceImpl implements CustomerService {
         }
 
         ProvinceEntity province = findProvince(customerRequest.provinceCode());
-        customerMapper.updateEntity(customer, customerRequest, province);
+        CustomerTypeEntity customerType = findCustomerType(customerRequest.customerTypeCode());
+        customerMapper.updateEntity(customer, customerRequest, province, customerType);
 
         try {
             return customerRepository.saveAndFlush(customer);
@@ -137,5 +142,10 @@ public class CustomerServiceImpl implements CustomerService {
     private ProvinceEntity findProvince(String provinceCode) {
         return provinceRepository.findById(provinceCode)
                 .orElseThrow(() -> new BusinessException(MessageErrorCustomer.INVALID_PROVINCE));
+    }
+
+    private CustomerTypeEntity findCustomerType(String customerTypeCode) {
+        return customerTypeRepository.findById(customerTypeCode)
+                .orElseThrow(() -> new BusinessException(MessageErrorCustomer.INVALID_CUSTOMER_TYPE));
     }
 }

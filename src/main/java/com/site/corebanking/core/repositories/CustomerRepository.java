@@ -21,15 +21,18 @@ import com.site.corebanking.core.entities.CustomerEntity;
 public interface CustomerRepository
         extends JpaRepository<CustomerEntity, Long>, JpaSpecificationExecutor<CustomerEntity> {
     @Override
-    @EntityGraph(attributePaths = "province")
+    @EntityGraph(attributePaths = { "province", "customerType" })
     Optional<CustomerEntity> findById(Long id);
 
-    @EntityGraph(attributePaths = "province")
+    @EntityGraph(attributePaths = { "province", "customerType" })
     Optional<CustomerEntity> findByIdAndDeletedFalse(Long id);
 
-    /** Danh sách có lọc + phân trang: JOIN luôn tỉnh/thành (tránh N+1), câu COUNT không JOIN. */
+    /**
+     * Danh sách có lọc + phân trang: JOIN luôn tỉnh/thành (tránh N+1), câu COUNT
+     * không JOIN.
+     */
     @Override
-    @EntityGraph(attributePaths = "province")
+    @EntityGraph(attributePaths = { "province", "customerType" })
     Page<CustomerEntity> findAll(Specification<CustomerEntity> spec, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

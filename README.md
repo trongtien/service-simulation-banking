@@ -4,6 +4,69 @@ REST API mô phỏng nghiệp vụ lõi ngân hàng: quản lý khách hàng và
 
 Tech stack: Java 21, Spring Boot 4.2, PostgreSQL 18, Flyway, Docker.
 
+## Chạy app
+
+Cần cài Docker (có Docker Compose v2). Cách 2 cần thêm JDK 21, không cần cài Maven.
+
+### Bước 1: tạo file cấu hình
+
+Chạy ở thư mục gốc của project:
+
+```bash
+cp infra/.env.example infra/.env
+```
+
+File mẫu có sẵn giá trị chạy được ngay trên máy dev. Admin đầu tiên được tạo từ `ADMIN_USERNAME`, `ADMIN_PASSWORD` trong file này, chỉ khi bảng `admins` còn trống, nên muốn đổi thì sửa trước lần chạy đầu tiên.
+
+### Bước 2: chạy app
+
+Chọn 1 trong 2 cách.
+
+#### Cách 1: chạy tất cả bằng Docker
+
+Dùng khi chỉ cần app chạy để gọi API. Docker build app rồi bật PostgreSQL, Redis và app:
+
+```bash
+cd infra
+docker compose up -d --build
+docker compose logs -f app       # chờ tới dòng "Started MiniCoreBankingApiApplication", Ctrl+C để thoát log
+```
+
+Sửa code xong thì chạy lại `docker compose up -d --build app`.
+
+#### Cách 2: chạy app Spring trên máy, PostgreSQL và Redis trong Docker
+
+Dùng khi đang code hoặc debug. Chạy ở thư mục gốc của project:
+
+```bash
+docker compose -f infra/docker-compose.yml up -d db redis
+./mvnw spring-boot:run           # Windows: mvnw.cmd spring-boot:run
+```
+
+Chạy bằng IDE thì bật `db` và `redis` như trên, rồi Run class `MiniCoreBankingApiApplication` với working directory là thư mục gốc của project, vì app đọc cấu hình từ `infra/.env` theo đường dẫn này.
+
+- Đang chạy app bằng cách 1 thì dừng trước để không trùng port 8080: `docker compose -f infra/docker-compose.yml stop app`.
+- `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` chỉ Docker đọc. Nếu đổi các giá trị này, thêm `DB_NAME`, `DB_USER`, `DB_PASSWORD` tương ứng vào `infra/.env` cho app Spring.
+
+### Bước 3: kiểm tra
+
+| Địa chỉ | Nội dung |
+|---|---|
+| `http://localhost:8080/actuator/health` | Trạng thái app, `UP` là chạy tốt |
+| `http://localhost:8080/swagger-ui.html` | Swagger UI, gọi thử API |
+| `localhost:5432` | PostgreSQL, db/user/password mặc định đều là `corebanking` |
+
+Đăng nhập admin qua `POST /auth/admin/login` bằng tài khoản ở bước 1. Muốn có sẵn khách hàng và giao dịch để thử thì nạp [dữ liệu mẫu](#dữ-liệu-mẫu).
+
+### Dừng app
+
+Chạy trong thư mục `infra/`. Với cách 2, dừng app Spring bằng Ctrl+C hoặc nút Stop của IDE trước.
+
+```bash
+docker compose down              # dừng, giữ data
+docker compose down -v           # dừng và XOÁ toàn bộ data trong database
+```
+
 ## Thư viện sử dụng
 
 Ngoài Spring Boot và các thư viện database (PostgreSQL driver, H2, Flyway), project dùng thêm:

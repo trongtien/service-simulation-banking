@@ -17,6 +17,8 @@ public class CustomerResponse {
     private String address;
     private String provinceCode;
     private String provinceName;
+    private String customerTypeCode;
+    private String customerType;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

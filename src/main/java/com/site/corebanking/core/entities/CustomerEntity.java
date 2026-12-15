@@ -57,6 +57,10 @@ public class CustomerEntity {
     @JoinColumn(name = "province_code", nullable = false)
     private ProvinceEntity province;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "customer_type_code", nullable = false)
+    private CustomerTypeEntity customerType;
+
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
 

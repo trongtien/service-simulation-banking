@@ -33,6 +33,7 @@ public class AccountLedger {
     private final TransactionMapper transactionMapper;
     private final TransactionFreeService transactionFreeService;
     private final ApplicationEventPublisher eventPublisher;
+    private final TransactionLimitValidateService transactionLimitValidateService;
 
     public record AccountPair(AccountEntity source, AccountEntity destination) {
     }
@@ -70,8 +71,9 @@ public class AccountLedger {
     public TransactionEntity post(AccountEntity account, TransactionTypeEnum type, BigDecimal amount,
             String location) {
         requireActive(account, MessageErrorTransaction.ACCOUNT_NOT_ACTIVE);
-        if (!type.isCredit() && amount.compareTo(account.getTransactionLimit()) > 0) {
-            throw new UnprocessableEntityException(MessageErrorTransaction.EXCEEDS_TRANSACTION_LIMIT);
+
+        if (!type.isCredit()) {
+            transactionLimitValidateService.check(account, amount);
         }
 
         BigDecimal numAmountfee = transactionFreeService.feeFor(type, amount);

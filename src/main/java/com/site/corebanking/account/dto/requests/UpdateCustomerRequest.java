@@ -24,6 +24,11 @@ public record UpdateCustomerRequest(
         @Size(max = 100)
         String email,
 
+        @Schema(description = "Mã loại khách hàng (xem GET /customer-types)", example = "INDIVIDUAL")
+        @NotBlank(message = "Customer type code is required")
+        @Size(max = 20)
+        String customerTypeCode,
+
         @Schema(description = "Địa chỉ chi tiết", example = "1 Trang Tien, Hoan Kiem")
         @Size(max = 255)
         String address,

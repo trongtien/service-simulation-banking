@@ -11,4 +11,5 @@ public interface MessageErrorCustomer {
     String NOT_FOUND_CUS_NO = "Customer number not found";
     String INVALID_PROVINCE = "Province code not found";
     String INVALID_CREATED_RANGE = "createdFrom must be before or equal to createdTo";
+    String INVALID_CUSTOMER_TYPE = "Customer type code not found";
 }

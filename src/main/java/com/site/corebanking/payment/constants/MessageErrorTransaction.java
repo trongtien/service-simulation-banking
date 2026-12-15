@@ -1,6 +1,7 @@
 package com.site.corebanking.payment.constants;
 
 public interface MessageErrorTransaction {
+    String EXCEEDS_CUSTOMER_TYPE_LIMIT = "Amount exceeds the transaction limit of the customer type";
     String NOT_FOUND_ID = "Transaction ID not found";
     String ACCOUNT_NOT_FOUND = "Account ID not found";
     String TRANSFER_NOT_FOUND = "Transfer ID not found";
