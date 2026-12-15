@@ -13,17 +13,17 @@ import com.site.corebanking.report.dto.responses.SummaryTransactionByAnnualRespo
 
 public interface SummaryTransactionByAnnualRepository extends Repository<TransactionEntity, Long> {
     @Query(value = """
-            SELECT COUNT(*) AS transactionCount,
-                   COALESCE(SUM(t.amount), 0) AS totalAmount,
-                   MAX(t.amount) AS maxAmount,
-                   MIN(t.amount) AS minAmount,
-                   ROUND(AVG(t.amount), 2) AS averageAmount,
-                   COALESCE(SUM(t.fee), 0) AS totalFee,
-                   COALESCE(SUM(a.balance), 0) AS total_balance
-            FROM transaction t
-            WHERE t.transaction_time >= :fromDate
-              AND t.transaction_time <= :toDate
-              AND t.transaction_type IN (:transactionTypes)
+            SELECT  COUNT(*) AS transactionCount,
+                    COALESCE(SUM(t.amount), 0) AS totalAmount,
+                    MAX(t.amount) AS maxAmount,
+                    MIN(t.amount) AS minAmount,
+                    ROUND(AVG(t.amount), 2) AS averageAmount,
+                    COALESCE(SUM(t.fee), 0) AS totalFee,
+                    COALESCE(SUM(a.balance), 0) AS total_balance
+            FROM    transaction t
+            WHERE   t.transaction_time >= :fromDate
+              AND   t.transaction_time <= :toDate
+              AND   t.transaction_type IN (:transactionTypes)
             """, nativeQuery = true)
     SummaryTransactionByAnnualResponse get(@Param("fromDate") LocalDateTime fromDate,
             @Param("toDate") LocalDateTime toDate,
