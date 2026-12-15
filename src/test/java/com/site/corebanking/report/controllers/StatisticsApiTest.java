@@ -5,8 +5,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -18,11 +21,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.jayway.jsonpath.JsonPath;
 import com.site.corebanking.AdminMockMvcConfig;
+import com.site.corebanking.core.enums.ReportTimeAnnualTypeEnum;
+import com.site.corebanking.report.constants.MessageErrorReport;
 
 /**
  * Chạy thật qua HTTP -> service -> query trên H2 (schema từ Flyway). DB dùng chung với các test khác và dữ liệu
@@ -35,10 +42,14 @@ class StatisticsApiTest {
 
     private static final String TIER_URL = "/statistics/total-account-transaction-by-tier";
     private static final String PROVINCE_URL = "/statistics/total-customer-by-province";
+    private static final String ANNUAL_URL = "/statistics/summary-transaction-by-annual";
     private static final AtomicInteger SEQ = new AtomicInteger(ThreadLocalRandom.current().nextInt(10_000_000));
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void total_account_transaction_by_tier_classifies_open_accounts_by_current_balance() throws Exception {
@@ -104,6 +115,87 @@ class StatisticsApiTest {
                 .containsExactly("Hà Nội");
         assertThat(JsonPath.<List<String>>read(after, "$[?(@.provinceCode == '01')].region"))
                 .containsExactly("NORTH");
+    }
+
+    @Test
+    @Transactional // giao dịch mẫu năm 2001 được rollback sau test
+    void summary_transaction_by_annual_returns_metrics_of_the_date_range() throws Exception {
+        long account = createAccount(JsonPath.read(createCustomer("79"), "$.cusNo"));
+        insertTransaction(account, "DEPOSIT", "10000000", "0", "2001-12-09 23:59:59"); // trước kỳ
+        insertTransaction(account, "WITHDRAW", "2000000", "2000", "2001-12-10 00:00:00"); // đúng lúc bắt đầu
+        insertTransaction(account, "TRANSFER_OUT", "3000000", "1500", "2001-12-11 10:00:00");
+        insertTransaction(account, "TRANSFER_IN", "3000000", "0", "2001-12-11 10:00:00"); // không tính
+        insertTransaction(account, "MAINTENANCE_FEE", "10000", "0", "2001-12-12 01:00:00"); // không tính
+        insertTransaction(account, "DEPOSIT", "1000000", "0", "2001-12-16 23:59:59.999999"); // cuối ngày cuối vẫn tính
+        insertTransaction(account, "DEPOSIT", "5000000", "0", "2001-12-17 00:00:00"); // sau kỳ
+
+        String json = fetch(ANNUAL_URL + "?fromDate=2001-12-10&toDate=2001-12-16");
+
+        assertThat(number(json, "$.transactionCount")).isEqualTo(3);
+        assertThat(number(json, "$.totalAmount")).isEqualTo(6_000_000);
+        assertThat(number(json, "$.maxAmount")).isEqualTo(3_000_000);
+        assertThat(number(json, "$.minAmount")).isEqualTo(1_000_000);
+        assertThat(number(json, "$.averageAmount")).isEqualTo(2_000_000);
+        assertThat(number(json, "$.totalFee")).isEqualTo(3_500);
+
+        // Lọc theo loại giao dịch: 1 loại, nhiều loại, và bỏ qua phần tử rỗng
+        String range = ANNUAL_URL + "?fromDate=2001-12-10&toDate=2001-12-16&transactionTypes=";
+        assertThat(number(fetch(range + "TRANSFER_IN"), "$.totalAmount")).isEqualTo(3_000_000);
+        assertThat(number(fetch(range + "DEPOSIT,WITHDRAW"), "$.totalAmount")).isEqualTo(3_000_000);
+        assertThat(number(fetch(range + "DEPOSIT,"), "$.transactionCount")).isEqualTo(1);
+        assertThat(fetch(range)).isEqualTo(json);
+    }
+
+    @Test
+    void summary_transaction_by_annual_accepts_every_type() throws Exception {
+        String today = LocalDate.now().toString();
+        assertThat(fetch(ANNUAL_URL)).isEqualTo(fetch(ANNUAL_URL + "?type=DAY")); // mặc định: hôm nay
+        assertThat(fetch(ANNUAL_URL + "?type=DAY"))
+                .isEqualTo(fetch(ANNUAL_URL + "?fromDate=" + today + "&toDate=" + today));
+        for (ReportTimeAnnualTypeEnum type : ReportTimeAnnualTypeEnum.values()) {
+            fetch(ANNUAL_URL + "?type=" + type);
+        }
+    }
+
+    @Test
+    void summary_transaction_by_annual_without_transactions_has_no_max_min_average() throws Exception {
+        mockMvc.perform(get(ANNUAL_URL + "?fromDate=2002-01-01&toDate=2002-01-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transactionCount").value(0))
+                .andExpect(jsonPath("$.totalAmount").value(0))
+                .andExpect(jsonPath("$.maxAmount").isEmpty())
+                .andExpect(jsonPath("$.averageAmount").isEmpty());
+    }
+
+    @Test
+    void summary_transaction_by_annual_defaults_to_today() throws Exception {
+        deposit(createAccount(JsonPath.read(createCustomer("79"), "$.cusNo")), "1000000"); // hôm nay có giao dịch
+        String today = fetch(ANNUAL_URL + "?type=DAY");
+        assertThat(number(today, "$.transactionCount")).isPositive();
+
+        for (String query : List.of("", "?type=WEEK&fromDate=2026-01-01&toDate=2026-01-31",
+                "?fromDate=2026-02-01&toDate=2026-01-31")) {
+            assertThat(fetch(ANNUAL_URL + query)).as(query).isEqualTo(today);
+        }
+    }
+
+    @Test
+    void summary_transaction_by_annual_rejects_incomplete_range_and_invalid_enum() throws Exception {
+        for (String query : List.of("?fromDate=2026-01-01", "?toDate=2026-01-31", "?type=WEEK&fromDate=2026-01-01")) {
+            mockMvc.perform(get(ANNUAL_URL + query)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value(MessageErrorReport.INCOMPLETE_DATE_RANGE));
+        }
+        for (String param : List.of("type", "transactionTypes")) {
+            mockMvc.perform(get(ANNUAL_URL + "?" + param + "=ABC")).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value(param + ": invalid value"));
+        }
+    }
+
+    private void insertTransaction(long accountId, String type, String amount, String fee, String time) {
+        jdbcTemplate.update("""
+                INSERT INTO transaction (account_id, transaction_type, amount, fee, location, transaction_time)
+                VALUES (?, ?, ?, ?, 'Quay giao dịch', CAST(? AS TIMESTAMP))""",
+                accountId, type, new BigDecimal(amount), new BigDecimal(fee), time);
     }
 
     /** Trả về JSON của khách hàng vừa tạo. */

@@ -27,7 +27,8 @@ public interface SummaryTotalAccountTransactionByTierRepository extends Reposito
             GROUP BY t.tier, t.sort_order
             ORDER BY t.sort_order
             """, nativeQuery = true)
-    List<TotalAccountTransactionByTierResponse> get(@Param("mediumMin") BigDecimal mediumMin, @Param("highMin") BigDecimal highMin);
+    List<TotalAccountTransactionByTierResponse> get(@Param("mediumMin") BigDecimal mediumMin,
+            @Param("highMin") BigDecimal highMin);
 
     default List<TotalAccountTransactionByTierResponse> execute() {
         return get(AccountTierEnum.MEDIUM.getMinBalance(), AccountTierEnum.HIGH.getMinBalance());

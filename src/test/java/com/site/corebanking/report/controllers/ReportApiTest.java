@@ -28,6 +28,11 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.jayway.jsonpath.JsonPath;
 import com.site.corebanking.AdminMockMvcConfig;
 import com.site.corebanking.report.constants.MessageErrorReport;
+import com.site.corebanking.report.dto.query.FinancialReportQuery;
+import com.site.corebanking.report.enums.ReportIntervalEnum;
+import com.site.corebanking.report.services.FinancialReportService;
+
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Chạy thật qua HTTP -> service -> query trên H2 (schema từ Flyway). DB dùng chung với các test khác và dữ liệu
@@ -38,17 +43,22 @@ import com.site.corebanking.report.constants.MessageErrorReport;
 @Import(AdminMockMvcConfig.class)
 class ReportApiTest {
 
-    private static final String REPORT_URL = "/reports/financial";
     private static final String EXPORT_URL = "/reports/financial/export";
     private static final AtomicInteger SEQ = new AtomicInteger(ThreadLocalRandom.current().nextInt(10_000_000));
 
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private FinancialReportService financialReportService;
+
+    @Autowired
+    private JsonMapper jsonMapper;
+
     @Test
     void report_of_today_reflects_new_transactions_balances_and_fees() throws Exception {
         String today = LocalDate.now().toString();
-        String before = report(today, today);
+        String before = report(today, today, ReportIntervalEnum.DAY);
 
         String cusNo = createCustomer();
         long source = createAccount(cusNo);
@@ -59,7 +69,7 @@ class ReportApiTest {
                 {"fromAccountId": %d, "toAccountId": %d, "amount": 200000, "location": "Internet Banking"}"""
                 .formatted(source, destination)).andExpect(status().isCreated()); // phí 100
 
-        String after = report(today, today);
+        String after = report(today, today, ReportIntervalEnum.DAY);
 
         // Giao dịch: nạp + rút + 2 bút toán chuyển khoản
         assertThat(delta(before, after, "$.transactions.transactionCount")).isEqualByComparingTo("4");
@@ -87,10 +97,7 @@ class ReportApiTest {
     @Test
     void past_period_without_accounts_lists_every_week_clipped_to_the_period() throws Exception {
         // 01/01/2020 là thứ Tư: tuần đầu 01-05/01, tuần cuối 27-31/01
-        String json = mockMvc.perform(get(REPORT_URL)
-                .param("fromDate", "2020-01-01").param("toDate", "2020-01-31").param("groupBy", "WEEK"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+        String json = report("2020-01-01", "2020-01-31", ReportIntervalEnum.WEEK);
 
         assertThat(JsonPath.<List<String>>read(json, "$.trend[*].periodStart"))
                 .containsExactly("2020-01-01", "2020-01-06", "2020-01-13", "2020-01-20", "2020-01-27");
@@ -138,16 +145,16 @@ class ReportApiTest {
 
     @Test
     void invalid_period_is_rejected_with_400() throws Exception {
-        mockMvc.perform(get(REPORT_URL).param("toDate", "2026-01-31"))
+        mockMvc.perform(get(EXPORT_URL).param("format", "EXCEL").param("toDate", "2026-01-31"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("fromDate: From date is required"));
-        mockMvc.perform(get(REPORT_URL).param("fromDate", "2026-02-01").param("toDate", "2026-01-31"))
+        mockMvc.perform(get(EXPORT_URL).param("format", "EXCEL").param("fromDate", "2026-02-01").param("toDate", "2026-01-31"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(MessageErrorReport.INVALID_DATE_RANGE));
-        mockMvc.perform(get(REPORT_URL).param("fromDate", "2025-01-01").param("toDate", "2026-01-02"))
+        mockMvc.perform(get(EXPORT_URL).param("format", "EXCEL").param("fromDate", "2025-01-01").param("toDate", "2026-01-02"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(MessageErrorReport.PERIOD_TOO_LONG));
-        mockMvc.perform(get(REPORT_URL).param("fromDate", "2026-01-01").param("toDate", "2026-01-31")
+        mockMvc.perform(get(EXPORT_URL).param("format", "EXCEL").param("fromDate", "2026-01-01").param("toDate", "2026-01-31")
                 .param("groupBy", "YEAR"))
                 .andExpect(status().isBadRequest());
     }
@@ -163,10 +170,10 @@ class ReportApiTest {
                 .andExpect(jsonPath("$.message").value("format: invalid value"));
     }
 
-    private String report(String fromDate, String toDate) throws Exception {
-        return mockMvc.perform(get(REPORT_URL).param("fromDate", fromDate).param("toDate", toDate))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+    /** Số liệu dùng để xuất file, dạng JSON để dễ so sánh. */
+    private String report(String fromDate, String toDate, ReportIntervalEnum groupBy) {
+        return jsonMapper.writeValueAsString(financialReportService.generate(
+                new FinancialReportQuery(LocalDate.parse(fromDate), LocalDate.parse(toDate), groupBy)));
     }
 
     private String createCustomer() throws Exception {

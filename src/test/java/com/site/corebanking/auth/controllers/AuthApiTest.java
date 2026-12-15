@@ -391,7 +391,7 @@ class AuthApiTest {
                 "/auth/refresh", "/auth/logout", "/auth/me", "/provinces", "/accounts/{id}/lock", "/accounts/{id}/unlock");
         assertThat(documentedPaths("admin"))
                 .contains("/auth/admin/login", "/auth/admin/refresh", "/auth/admin/logout", "/auth/me", "/provinces",
-                        "/customers", "/accounts", "/transactions", "/reports/financial")
+                        "/customers", "/accounts", "/transactions", "/reports/financial/export")
                 .doesNotContain("/auth/register", "/auth/login", "/auth/refresh", "/auth/logout",
                         "/accounts/{id}/lock", "/accounts/{id}/unlock");
     }

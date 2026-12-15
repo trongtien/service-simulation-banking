@@ -236,6 +236,7 @@ Mọi lỗi trả về cùng một định dạng:
 | Loại giao dịch (`transactionType`) | `DEPOSIT` (nộp tiền), `WITHDRAW` (rút tiền), `TRANSFER_OUT` (chuyển đi), `TRANSFER_IN` (nhận chuyển khoản), `MAINTENANCE_FEE` (phí duy trì tài khoản) |
 | Hạng tài khoản (`tier`), theo số dư | `LOW` (dưới 10 triệu), `MEDIUM` (từ 10 triệu đến dưới 100 triệu), `HIGH` (từ 100 triệu) |
 | Vùng miền (`region`) | `NORTH`, `CENTRAL`, `SOUTH` |
+| Kỳ thống kê giao dịch (`type`), của năm hiện tại | `DAY`, `WEEK` (thứ Hai – Chủ nhật), `MONTH`, `QUARTER_1` đến `QUARTER_4`, `YEAR`, `LAST_3_MONTHS` (3 tháng tính đến hôm nay) |
 | Chu kỳ báo cáo (`groupBy`) | `DAY`, `WEEK` (thứ Hai – Chủ nhật), `MONTH` (tháng dương lịch) |
 | Định dạng file (`format`) | `EXCEL` (.xlsx), `PDF` |
 
@@ -273,7 +274,7 @@ Mọi lỗi trả về cùng một định dạng:
 | GET | `/transactions` | Lịch sử giao dịch | 200 |
 | GET | `/statistics/total-account-transaction-by-tier` | Thống kê tài khoản và giao dịch theo hạng | 200 |
 | GET | `/statistics/total-customer-by-province` | Thống kê khách hàng theo tỉnh/thành | 200 |
-| GET | `/reports/financial` | Báo cáo tài chính (JSON) | 200 |
+| GET | `/statistics/summary-transaction-by-annual` | Thống kê giao dịch theo tuần, quý, năm hoặc khoảng ngày | 200 |
 | GET | `/reports/financial/export` | Tải báo cáo tài chính (Excel/PDF) | 200 |
 
 ### Xác thực (`/auth`)
@@ -781,73 +782,57 @@ Ví dụ, rút gọn còn 3 tỉnh:
 ]
 ```
 
+#### `GET /statistics/summary-transaction-by-annual`: giao dịch trong một kỳ
+
+Chọn **một trong hai** cách: truyền `type`, hoặc truyền cả `fromDate` và `toDate`. Không truyền gì, truyền `type` cùng với cả 2 ngày, hoặc `fromDate` sau `toDate` thì lấy hôm nay.
+
+| Tham số | Mô tả |
+|---|---|
+| `type` | Kỳ tính theo ngày hiện tại, vd `WEEK` là tuần này, `QUARTER_4` là quý 4 năm nay |
+| `fromDate`, `toDate` | Khoảng ngày tự chọn, tính trọn ngày ở cả 2 đầu |
+| `transactionTypes` | Loại giao dịch cần tính, nhiều loại cách nhau bằng dấu phẩy, vd `DEPOSIT,WITHDRAW` |
+
+- Không truyền `transactionTypes` thì chỉ tính `DEPOSIT`, `WITHDRAW`, `TRANSFER_OUT`. Không tính `TRANSFER_IN` vì cùng một lần chuyển khoản với `TRANSFER_OUT`, và `MAINTENANCE_FEE` vì không phải giao dịch của khách hàng.
+- Kỳ không có giao dịch: số lượng và tổng bằng 0, `maxAmount`, `minAmount`, `averageAmount` là `null`.
+
+```json
+{
+  "transactionCount": 3,
+  "totalAmount": 6000000.00,
+  "maxAmount": 3000000.00,
+  "minAmount": 1000000.00,
+  "averageAmount": 2000000.00,
+  "totalFee": 3500.00
+}
+```
+
+| HTTP | Message |
+|---|---|
+| 400 | `fromDate and toDate must be provided together` |
+| 400 | `type: invalid value`, `transactionTypes: invalid value` |
+
 ### Báo cáo tài chính (`/reports`)
 
-#### `GET /reports/financial`: báo cáo tài chính theo kỳ
+#### `GET /reports/financial/export`: tải báo cáo tài chính
 
 | Tham số | Bắt buộc | Mô tả |
 |---|---|---|
 | `fromDate` | Có | Ngày đầu kỳ |
 | `toDate` | Có | Ngày cuối kỳ, tính trọn ngày. Kỳ dài tối đa 366 ngày |
 | `groupBy` | Không | Chu kỳ của phần xu hướng: `DAY` (mặc định), `WEEK`, `MONTH` |
+| `format` | Có | `EXCEL` hoặc `PDF` |
+
+Nội dung file:
 
 | Phần | Nội dung |
 |---|---|
-| `balance` | Tổng số dư toàn hệ thống đầu kỳ (`openingBalance`) và cuối kỳ (`closingBalance`), chênh lệch (`netChange`), số tài khoản đang mở cuối kỳ (`accountCount`), phân bố số dư cuối kỳ theo hạng (`tiers`) |
-| `transactions` | Số giao dịch trong kỳ, tổng tiền vào (`totalInflow` = `DEPOSIT` + `TRANSFER_IN`), tổng tiền ra (`totalOutflow` = `WITHDRAW` + `TRANSFER_OUT` + `MAINTENANCE_FEE`, chưa gồm phí giao dịch), tổng phí giao dịch đã thu (`totalFee`, không gồm phí duy trì), chi tiết theo từng loại giao dịch (`byType`) |
-| `trend` | Mỗi chu kỳ: số giao dịch, tiền vào, tiền ra, phí, và `netFlow` = tiền vào − tiền ra − phí. Có đủ mọi chu kỳ trong kỳ (chu kỳ không có giao dịch thì bằng 0); chu kỳ đầu và cuối bị cắt theo ngày đầu và cuối kỳ |
+| Số dư | Tổng số dư toàn hệ thống đầu kỳ và cuối kỳ, chênh lệch, số tài khoản đang mở cuối kỳ, phân bố số dư cuối kỳ theo hạng |
+| Giao dịch và phí | Số giao dịch, tổng tiền vào (`DEPOSIT` + `TRANSFER_IN`), tổng tiền ra (`WITHDRAW` + `TRANSFER_OUT` + `MAINTENANCE_FEE`, chưa gồm phí giao dịch), tổng phí giao dịch đã thu (không gồm phí duy trì), chi tiết theo từng loại giao dịch |
+| Xu hướng | Mỗi chu kỳ: số giao dịch, tiền vào, tiền ra, phí, dòng tiền ròng = tiền vào − tiền ra − phí. Có đủ mọi chu kỳ trong kỳ (chu kỳ không có giao dịch thì bằng 0); chu kỳ đầu và cuối bị cắt theo ngày đầu và cuối kỳ |
 
 Số dư cuối kỳ được suy ra từ số dư hiện tại trừ đi các giao dịch sau kỳ, còn số dư đầu kỳ bằng số dư cuối kỳ trừ dòng tiền ròng trong kỳ. Nhờ vậy báo cáo dựng được cho bất kỳ kỳ nào mà không cần lưu ảnh chụp số dư hằng ngày.
 
-Ví dụ `GET /reports/financial?fromDate=2026-12-01&toDate=2026-12-31&groupBy=WEEK`, rút gọn còn 3 chu kỳ đầu của `trend`:
-
-```json
-{
-  "fromDate": "2026-12-01",
-  "toDate": "2026-12-31",
-  "groupBy": "WEEK",
-  "generatedAt": "2026-12-15T00:33:01.742836613",
-  "balance": {
-    "openingBalance": 0.00,
-    "closingBalance": 119148000.50,
-    "netChange": 119148000.50,
-    "accountCount": 2,
-    "tiers": [
-      { "tier": "LOW", "minBalance": 0, "maxBalance": 10000000, "accountCount": 1, "totalBalance": 2150000.50 },
-      { "tier": "MEDIUM", "minBalance": 10000000, "maxBalance": 100000000, "accountCount": 0, "totalBalance": 0.00 },
-      { "tier": "HIGH", "minBalance": 100000000, "maxBalance": null, "accountCount": 1, "totalBalance": 116998000.00 }
-    ]
-  },
-  "transactions": {
-    "transactionCount": 5,
-    "totalInflow": 122150000.50,
-    "totalOutflow": 3000000.00,
-    "totalFee": 2000.00,
-    "byType": [
-      { "transactionType": "DEPOSIT", "transactionCount": 2, "totalAmount": 120150000.50, "totalFee": 0.00 },
-      { "transactionType": "WITHDRAW", "transactionCount": 1, "totalAmount": 1000000.00, "totalFee": 1000.00 },
-      { "transactionType": "TRANSFER_IN", "transactionCount": 1, "totalAmount": 2000000.00, "totalFee": 0.00 },
-      { "transactionType": "TRANSFER_OUT", "transactionCount": 1, "totalAmount": 2000000.00, "totalFee": 1000.00 },
-      { "transactionType": "MAINTENANCE_FEE", "transactionCount": 0, "totalAmount": 0.00, "totalFee": 0.00 }
-    ]
-  },
-  "trend": [
-    { "periodStart": "2026-12-01", "periodEnd": "2026-12-06", "transactionCount": 0, "inflow": 0.00, "outflow": 0.00, "totalFee": 0.00, "netFlow": 0.00 },
-    { "periodStart": "2026-12-07", "periodEnd": "2026-12-13", "transactionCount": 0, "inflow": 0.00, "outflow": 0.00, "totalFee": 0.00, "netFlow": 0.00 },
-    { "periodStart": "2026-12-14", "periodEnd": "2026-12-20", "transactionCount": 5, "inflow": 122150000.50, "outflow": 3000000.00, "totalFee": 2000.00, "netFlow": 119148000.50 }
-  ]
-}
-```
-
-| Status | `message` |
-|---|---|
-| 400 | `fromDate: From date is required`, `toDate: To date is required` |
-| 400 | `fromDate must be before or equal to toDate` |
-| 400 | `Report period must not exceed 366 days` |
-
-#### `GET /reports/financial/export`: tải báo cáo tài chính
-
-Nhận cùng tham số như `GET /reports/financial`, thêm `format` (bắt buộc): `EXCEL` hoặc `PDF`. Trả về file tải xuống (`Content-Disposition: attachment`) có cùng nội dung với báo cáo JSON.
+Trả về file tải xuống (`Content-Disposition: attachment`):
 
 | `format` | `Content-Type` | Tên file |
 |---|---|---|
@@ -858,4 +843,9 @@ Nhận cùng tham số như `GET /reports/financial`, thêm `format` (bắt bu�
 curl -OJ -H "Authorization: Bearer $TOKEN" "http://localhost:8080/reports/financial/export?fromDate=2026-12-01&toDate=2026-12-31&format=PDF"
 ```
 
-Lỗi giống `GET /reports/financial`, thêm `400 format: is required` khi thiếu `format` và `400 format: invalid value` khi `format` không phải `EXCEL` hay `PDF`.
+| Status | `message` |
+|---|---|
+| 400 | `fromDate: From date is required`, `toDate: To date is required` |
+| 400 | `fromDate must be before or equal to toDate` |
+| 400 | `Report period must not exceed 366 days` |
+| 400 | `format: is required`, `format: invalid value` |
