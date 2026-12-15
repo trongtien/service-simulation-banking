@@ -1,6 +1,3 @@
-# syntax=docker/dockerfile:1
-# Build context = project root:  docker build -f infra/Dockerfile -t mini-core-banking-api .
-
 # ---------- Build stage ----------
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
