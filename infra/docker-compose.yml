@@ -63,17 +63,14 @@ services:
     ports:
       - "${APP_PORT:-8080}:8080"
 
-  # Chạy 1 lần rồi dừng: nạp dữ liệu mẫu khi DB còn trống
+  # Nạp dữ liệu mẫu, chỉ chạy khi gọi: docker compose run --rm data-init
   data-init:
     image: postgres:18-alpine
-    container_name: corebanking-data-init
-    restart: "no"
+    profiles: ["data-init"]
     depends_on:
-      app:
-        condition: service_started
+      db:
+        condition: service_healthy
     environment:
-      INIT_EXAMPLE_DATA: ${INIT_EXAMPLE_DATA:-true}
-      APP_HEALTH_URL: http://app:8080/actuator/health/readiness
       PGHOST: db
       PGDATABASE: ${POSTGRES_DB:-corebanking}
       PGUSER: ${POSTGRES_USER:-corebanking}

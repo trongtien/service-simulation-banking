@@ -27,23 +27,24 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/reports")
 @RequireRole(RoleEnum.ADMIN)
 @RequiredArgsConstructor
-@Tag(name = "Report", description = "Financial report of a period as an Excel file")
+@Tag(name = "Report", description = "Financial report of a period as an Excel / PDF file")
 public class ReportController {
 
     private final ExportFinancialReportService exportFinancialReportService;
 
-    @Operation(summary = "Export financial report to Excel")
+    @Operation(summary = "Export financial report to Excel / PDF")
     @ApiResponse(responseCode = "200", description = MessageResponseCommon.RESPONSE_SUCCESS)
     @GetMapping("/financial/export")
     public ResponseEntity<byte[]> exportFinancial(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            @RequestParam(defaultValue = "EXCEL") ReportFormatEnum format) {
 
-        byte[] file = exportFinancialReportService.exportExcel(fromDate, toDate);
-        String fileName = "financial-report_%s_%s.xlsx".formatted(fromDate, toDate);
+        byte[] file = exportFinancialReportService.execute(fromDate, toDate, format);
+        String fileName = "financial-report_%s_%s.%s".formatted(fromDate, toDate, format.getExtension());
 
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(ReportFormatEnum.EXCEL.getContentType()))
+                .contentType(MediaType.parseMediaType(format.getContentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(fileName).build().toString())
                 .body(file);

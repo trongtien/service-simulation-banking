@@ -13,18 +13,17 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 
+import com.site.corebanking.core.utils.ExportTable;
+
 @Service
 public class ExportExcelService {
 
-    public record ExcelSheet(String name, List<String> headers, List<List<Object>> rows) {
-    }
-
-    public byte[] export(List<ExcelSheet> sheets) {
+    public byte[] export(List<ExportTable> tables) {
         try (XSSFWorkbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             CellStyle moneyStyle = workbook.createCellStyle();
             moneyStyle.setDataFormat(workbook.createDataFormat().getFormat("#,##0.00"));
 
-            for (ExcelSheet data : sheets) {
+            for (ExportTable data : tables) {
                 Sheet sheet = workbook.createSheet(data.name());
                 sheet.setDefaultColumnWidth(22);
                 addRow(sheet, 0, data.headers(), moneyStyle);

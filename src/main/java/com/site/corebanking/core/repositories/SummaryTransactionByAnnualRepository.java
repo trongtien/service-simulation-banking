@@ -50,7 +50,7 @@ public interface SummaryTransactionByAnnualRepository extends Repository<Transac
                 TransactionTypeEnum.WITHDRAW.name(),
                 TransactionTypeEnum.TRANSFER_OUT.name());
 
-        if (transactionTypes != null) {
+        if (transactionTypes != null && !transactionTypes.isEmpty()) {
             transactionQuery = transactionTypes.stream().filter(Objects::nonNull).map(Enum::name).toList();
         }
 
