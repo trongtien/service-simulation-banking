@@ -3,6 +3,7 @@ package com.site.corebanking.report.services.impl;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.resilience.annotation.ConcurrencyLimit;
 import org.springframework.stereotype.Service;
 
 import com.site.corebanking.core.services.ExportExcelService;
@@ -23,6 +24,7 @@ public class ExportFinancialReportServiceImpl implements ExportFinancialReportSe
     private final ExportPdfService exportPdfService;
 
     @Override
+    @ConcurrencyLimit(2)
     public byte[] execute(LocalDate from, LocalDate to, ReportFormatEnum format) {
         SummaryFinancialReportResponse report = summaryFinancialReportService.execute(from, to);
 
