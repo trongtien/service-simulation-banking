@@ -17,6 +17,8 @@ public class AccessTokenIssuer {
 
     public static final String ISSUER = "mini-core-banking-api";
     public static final String CLAIM_ROLE = "role";
+    /** Chỉ có với USER. */
+    public static final String CLAIM_CUS_NO = "cusNo";
     /**
      * Id phiên đăng nhập: user_devices.id với USER, admin_devices.id với ADMIN.
      */
@@ -25,16 +27,19 @@ public class AccessTokenIssuer {
     private final JwtEncoder jwtEncoder;
     private final AuthProperties authProperties;
 
-    public String issue(String username, RoleEnum role, Long sessionId) {
+    public String issue(String username, String cusNo, RoleEnum role, Long sessionId) {
         Instant now = Instant.now();
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(ISSUER)
                 .subject(username)
                 .issuedAt(now)
                 .expiresAt(now.plus(authProperties.accessTokenTtl()))
                 .claim(CLAIM_ROLE, role.name())
-                .claim(CLAIM_SESSION_ID, sessionId.toString())
-                .build();
-        return jwtEncoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
+                .claim(CLAIM_SESSION_ID, sessionId.toString());
+        if (cusNo != null) {
+            claims.claim(CLAIM_CUS_NO, cusNo);
+        }
+
+        return jwtEncoder.encode(JwtEncoderParameters.from(claims.build())).getTokenValue();
     }
 }

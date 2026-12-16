@@ -8,8 +8,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.site.corebanking.auth.dto.responses.ProfileResponse;
-import com.site.corebanking.auth.services.AuthService;
-import com.site.corebanking.core.annotation.PrivateEndpoint;
+import com.site.corebanking.auth.services.ProfileAdminService;
+import com.site.corebanking.core.annotation.RequireRole;
 import com.site.corebanking.core.constants.MessageResponseCommon;
 import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.exception.ErrorResponse;
@@ -24,17 +24,16 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
-/** Dùng chung cho USER và ADMIN. */
 @RestController
-@RequestMapping("/auth")
-@PrivateEndpoint
+@RequestMapping("/auth/admin")
+@RequireRole(RoleEnum.ADMIN)
 @RequiredArgsConstructor
-@Tag(name = "Profile", description = "The logged-in user or admin")
-public class ProfileController {
+@Tag(name = "Admin profile", description = "The logged-in admin")
+public class ProfileAdminController {
 
-    private final AuthService authService;
+    private final ProfileAdminService profileAdminService;
 
-    @Operation(summary = "Get the logged-in user")
+    @Operation(summary = "Get the logged-in admin")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = MessageResponseCommon.RESPONSE_SUCCESS, content = @Content(schema = @Schema(implementation = ProfileResponse.class))),
             @ApiResponse(responseCode = "401", description = MessageResponseCommon.RESPONSE_UNAUTHORIZED, content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -42,6 +41,8 @@ public class ProfileController {
     @GetMapping("/me")
     public ResponseEntity<ProfileResponse> me(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
         RoleEnum role = RoleEnum.valueOf(jwt.getClaimAsString(AccessTokenIssuer.CLAIM_ROLE));
-        return ResponseEntity.ok(authService.getProfile(jwt.getSubject(), role));
+        ProfileResponse res = profileAdminService.get(jwt.getSubject(), role);
+
+        return ResponseEntity.ok(res);
     }
 }

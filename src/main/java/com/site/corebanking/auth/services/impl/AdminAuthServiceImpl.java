@@ -75,7 +75,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     }
 
     private TokenResponse issueTokens(AdminDeviceEntity session, String refreshToken) {
-        String accessToken = accessTokenIssuer.issue(session.getAdmin().getUsername(), RoleEnum.ADMIN,
+        String accessToken = accessTokenIssuer.issue(session.getAdmin().getUsername(), null, RoleEnum.ADMIN,
                 session.getId());
         return TokenResponse.bearer(accessToken, authProperties.accessTokenTtl(), refreshToken);
     }

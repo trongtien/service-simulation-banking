@@ -1,14 +1,14 @@
 package com.site.corebanking.account.services.impl;
 
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
-import com.site.corebanking.account.caching.ProvinceCache;
+import com.site.corebanking.account.constants.CacheKeyProvince;
 import com.site.corebanking.account.dto.responses.ProvinceResponse;
 import com.site.corebanking.account.services.ProvinceService;
 import com.site.corebanking.core.repositories.ProvinceRepository;
+import com.site.corebanking.core.services.RedisAsideService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,22 +18,22 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class ProvinceServiceImpl implements ProvinceService {
     private final ProvinceRepository provinceRepository;
-    private final ProvinceCache provinceCache;
+    private final RedisAsideService redisAsideService;
 
     @Override
     public List<ProvinceResponse> getAll() {
-        Optional<List<ProvinceResponse>> cached = provinceCache.get();
+        ProvinceResponse[] provinces = redisAsideService.getOrLoad(
+                CacheKeyProvince.PROVINCE_ALL_PREFIX,
+                ProvinceResponse[].class,
+                CacheKeyProvince.PROFILE_ALL_TTL,
+                this::loadData);
 
-        if (cached.isPresent()) {
-            log.info("Load data list province to from caching");
-            return cached.get();
-        }
+        return List.of(provinces);
+    }
 
-        List<ProvinceResponse> provinces = provinceRepository.findAllByOrderByCodeAsc().stream()
+    private ProvinceResponse[] loadData() {
+        return provinceRepository.findAllByOrderByCodeAsc().stream()
                 .map(ProvinceResponse::from)
-                .toList();
-        provinceCache.put(provinces);
-
-        return provinces;
+                .toArray(ProvinceResponse[]::new);
     }
 }

@@ -19,12 +19,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.site.corebanking.account.constants.MessageErrorCustomer;
 import com.site.corebanking.account.dto.requests.CreateCustomerRequest;
 import com.site.corebanking.account.dto.requests.UpdateCustomerRequest;
 import com.site.corebanking.account.mapper.CustomerMapper;
 import com.site.corebanking.account.services.impl.CustomerServiceImpl;
+import com.site.corebanking.auth.constants.CacheKeyCustomer;
 import com.site.corebanking.core.entities.CustomerEntity;
 import com.site.corebanking.core.entities.CustomerTypeEntity;
 import com.site.corebanking.core.entities.ProvinceEntity;
@@ -58,6 +60,9 @@ public class CustomerServiceTest {
 
     @Mock
     private CusNoGenerator cusNoGenerator;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private CustomerServiceImpl customerService;
@@ -260,6 +265,7 @@ public class CustomerServiceTest {
 
         assertTrue(existing.isDeleted());
         verify(customerRepository, never()).delete(any(CustomerEntity.class));
+        verify(eventPublisher).publishEvent(new CacheKeyCustomer.ProfileChangeEvent("791234567890"));
     }
 
     @Test

@@ -1,6 +1,10 @@
 package com.site.corebanking.auth.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -19,15 +23,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -52,7 +59,7 @@ import com.site.corebanking.core.constants.MessageResponseCommon;
 import com.site.corebanking.core.entities.AdminEntity;
 import com.site.corebanking.core.repositories.AdminRepository;
 import com.site.corebanking.core.security.AccessTokenIssuer;
-import com.site.corebanking.core.services.RedisTemplateService;
+import com.site.corebanking.core.services.RedisAsideService;
 import com.site.corebanking.payment.constants.MessageErrorTransaction;
 
 /**
@@ -80,9 +87,22 @@ class AuthApiTest {
     private PasswordEncoder passwordEncoder;
     /** Không để test đọc/ghi vào Redis thật đang chạy trên máy. */
     @MockitoBean
-    private RedisTemplateService redisTemplateService;
+    private RedisAsideService redisTemplateService;
+    private final Map<String, Object> fakeCache = new ConcurrentHashMap<>();
 
     private record Customer(long id, String cusNo, String cccd, String phone, String username) {
+    }
+
+    @BeforeEach
+    void setUpFakeCache() {
+        when(redisTemplateService.getOrLoad(anyString(), any(), any(), any())).thenAnswer(call -> {
+            Supplier<?> loader = call.getArgument(3);
+            return fakeCache.computeIfAbsent(call.getArgument(0), key -> loader.get());
+        });
+        doAnswer(call -> {
+            fakeCache.remove(call.<String>getArgument(0));
+            return null;
+        }).when(redisTemplateService).delete(anyString());
     }
 
     @Test
@@ -103,6 +123,52 @@ class AuthApiTest {
                 .andExpect(jsonPath("$.username").value(customer.username()))
                 .andExpect(jsonPath("$.cusNo").value(customer.cusNo()))
                 .andExpect(jsonPath("$.fullName").value("Nguyen Van A"));
+    }
+
+    @Test
+    void each_customer_sees_their_own_profile() throws Exception {
+        for (Customer customer : List.of(registeredCustomer(), registeredCustomer())) {
+            String token = accessToken(body(login(customer.username(), PASSWORD)));
+            mockMvc.perform(bearer(get("/auth/me"), token)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.username").value(customer.username()))
+                    .andExpect(jsonPath("$.cusNo").value(customer.cusNo()));
+        }
+    }
+
+    @Test
+    void customer_sees_new_name_right_after_admin_update() throws Exception {
+        Customer customer = registeredCustomer();
+        String token = accessToken(body(login(customer.username(), PASSWORD)));
+        mockMvc.perform(bearer(get("/auth/me"), token)).andExpect(jsonPath("$.fullName").value("Nguyen Van A"));
+
+        mockMvc.perform(bearer(json(put("/customers/{id}", customer.id()), """
+                {"fullName": "Nguyen Van B", "phone": "%s", "email": "%s@example.com",
+                 "provinceCode": "79", "customerTypeCode": "INDIVIDUAL"}"""
+                .formatted(customer.phone(), customer.username())), adminToken())).andExpect(status().isOk());
+
+        mockMvc.perform(bearer(get("/auth/me"), token)).andExpect(jsonPath("$.fullName").value("Nguyen Van B"));
+    }
+
+    @Test
+    void deleting_customer_clears_their_cached_profile() throws Exception {
+        Customer customer = registeredCustomer();
+        String token = accessToken(body(login(customer.username(), PASSWORD)));
+        mockMvc.perform(bearer(get("/auth/me"), token)).andExpect(status().isOk());
+        assertThat(fakeCache).containsKey("profile:user:" + customer.cusNo());
+
+        mockMvc.perform(bearer(delete("/customers/{id}", customer.id()), adminToken()))
+                .andExpect(status().isNoContent());
+
+        assertThat(fakeCache).doesNotContainKey("profile:user:" + customer.cusNo());
+    }
+
+    @Test
+    void customer_and_admin_cannot_use_each_others_profile_api() throws Exception {
+        Customer customer = registeredCustomer();
+        String token = accessToken(body(login(customer.username(), PASSWORD)));
+
+        mockMvc.perform(bearer(get("/auth/admin/me"), token)).andExpect(status().isForbidden());
+        mockMvc.perform(bearer(get("/auth/me"), adminToken())).andExpect(status().isForbidden());
     }
 
     @Test
@@ -167,7 +233,7 @@ class AuthApiTest {
         expectUnauthorized(get("/khong-ton-tai"));
         expectUnauthorized(bearer(get("/auth/me"), "abc"));
         expectUnauthorized(bearer(get("/auth/me"), tampered));
-        expectUnauthorized(bearer(get("/auth/me"), expiredAdminToken()));
+        expectUnauthorized(bearer(get("/auth/admin/me"), expiredAdminToken()));
     }
 
     @Test
@@ -180,8 +246,10 @@ class AuthApiTest {
         SecretKey sameKey = new SecretKeySpec(jwtSigningKey.getEncoded(), "HmacSHA256");
         JwtEncoder hs256 = NimbusJwtEncoder.withSecretKey(sameKey).algorithm(MacAlgorithm.HS256).build();
         Instant now = Instant.now();
-        expectUnauthorized(bearer(get("/auth/me"), adminTokenFrom(hs256, now, now.plusSeconds(900), sessionId(token))));
-        mockMvc.perform(bearer(get("/auth/me"), adminTokenFrom(jwtEncoder, now, now.plusSeconds(900), sessionId(token))))
+        expectUnauthorized(
+                bearer(get("/auth/admin/me"), adminTokenFrom(hs256, now, now.plusSeconds(900), sessionId(token))));
+        mockMvc.perform(
+                bearer(get("/auth/admin/me"), adminTokenFrom(jwtEncoder, now, now.plusSeconds(900), sessionId(token))))
                 .andExpect(status().isOk());
     }
 
@@ -231,7 +299,8 @@ class AuthApiTest {
         mockMvc.perform(bearer(get("/transactions/{id}", myTransaction), token)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.accountId").value(myAccount));
 
-        // Dữ liệu của người khác: xem theo id thì 404, lọc theo người khác thì danh sách rỗng
+        // Dữ liệu của người khác: xem theo id thì 404, lọc theo người khác thì danh
+        // sách rỗng
         mockMvc.perform(bearer(get("/accounts/{id}", otherAccount), token)).andExpect(status().isNotFound());
         mockMvc.perform(bearer(get("/transactions/{id}", otherTransaction), token)).andExpect(status().isNotFound());
         mockMvc.perform(bearer(get("/transactions").param("accountId", String.valueOf(otherAccount)), token))
@@ -286,7 +355,8 @@ class AuthApiTest {
         mockMvc.perform(bearer(get("/accounts/{id}", otherAccount), otherToken))
                 .andExpect(jsonPath("$.balance").value(110.0));
 
-        // Bên nhận xem tiền vào qua lịch sử giao dịch, không xem được lệnh của bên chuyển
+        // Bên nhận xem tiền vào qua lịch sử giao dịch, không xem được lệnh của bên
+        // chuyển
         long transferId = JsonPath.<Number>read(created, "$.id").longValue();
         mockMvc.perform(bearer(get("/transactions/transfer/{id}", transferId), token)).andExpect(status().isOk());
         mockMvc.perform(bearer(get("/transactions/transfer/{id}", transferId), otherToken))
@@ -309,7 +379,8 @@ class AuthApiTest {
 
         mockMvc.perform(bearer(get("/customers"), token)).andExpect(status().isOk());
         mockMvc.perform(bearer(get("/khong-ton-tai"), token)).andExpect(status().isNotFound());
-        mockMvc.perform(bearer(get("/auth/me"), token)).andExpect(status().isOk())
+        mockMvc.perform(bearer(get("/auth/admin/me"), token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("admin"))
                 .andExpect(jsonPath("$.role").value("ADMIN"))
                 .andExpect(jsonPath("$.cusNo").doesNotExist());
         adminLogin("admin", "Saimatkhau1").andExpect(status().isUnauthorized());
@@ -401,6 +472,25 @@ class AuthApiTest {
         expectUnauthorized(bearer(get("/customers"), adminTokenFrom(jwtEncoder, now, now.plusSeconds(900), null)));
     }
 
+    /** Token phát trước khi có claim cusNo: phải bị từ chối, không được xem dữ liệu của mọi khách hàng. */
+    @Test
+    void user_token_without_cus_no_is_rejected() throws Exception {
+        Customer customer = registeredCustomer();
+        String token = accessToken(body(login(customer.username(), PASSWORD)));
+        Instant now = Instant.now();
+        String oldToken = jwtEncoder.encode(JwtEncoderParameters.from(JwtClaimsSet.builder()
+                .issuer(AccessTokenIssuer.ISSUER)
+                .subject(customer.username())
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(900))
+                .claim(AccessTokenIssuer.CLAIM_ROLE, "USER")
+                .claim(AccessTokenIssuer.CLAIM_SESSION_ID, sessionId(token))
+                .build())).getTokenValue();
+
+        mockMvc.perform(bearer(get("/transactions"), oldToken)).andExpect(status().isUnauthorized());
+        mockMvc.perform(bearer(get("/auth/me"), oldToken)).andExpect(status().isUnauthorized());
+    }
+
     @Test
     void refresh_rotates_refresh_token() throws Exception {
         Customer customer = registeredCustomer();
@@ -487,11 +577,11 @@ class AuthApiTest {
                 "POST /transactions/withdraw", "POST /transactions/transfer", "GET /transactions/transfer/{id}");
         assertThat(documentedApis("admin"))
                 .contains("POST /auth/admin/login", "POST /auth/admin/refresh", "POST /auth/admin/logout",
-                        "GET /auth/me", "GET /provinces", "GET /customers", "GET /accounts", "POST /accounts",
+                        "GET /auth/admin/me", "GET /provinces", "GET /customers", "GET /accounts", "POST /accounts",
                         "GET /transactions", "POST /transactions/deposit", "POST /transactions/withdraw",
                         "POST /transactions/transfer", "GET /reports/financial/export")
                 .doesNotContain("POST /auth/register", "POST /auth/login", "POST /auth/refresh", "POST /auth/logout",
-                        "POST /accounts/{id}/lock", "POST /accounts/{id}/unlock");
+                        "GET /auth/me", "POST /accounts/{id}/lock", "POST /accounts/{id}/unlock");
     }
 
     /** Dạng "GET /accounts". */
@@ -556,7 +646,8 @@ class AuthApiTest {
         String phone = "07%08d".formatted(seq);
         String created = body(mockMvc.perform(bearer(json(post("/customers"), """
                 {"fullName": "Nguyen Van A", "cccd": "%s", "phone": "%s", "email": "auth%d@example.com",
-                 "provinceCode": "79", "customerTypeCode": "INDIVIDUAL"}""".formatted(cccd, phone, seq)), adminToken())).andExpect(status().isOk()));
+                 "provinceCode": "79", "customerTypeCode": "INDIVIDUAL"}""".formatted(cccd, phone, seq)), adminToken()))
+                .andExpect(status().isOk()));
         return new Customer(JsonPath.<Number>read(created, "$.id").longValue(), JsonPath.read(created, "$.cusNo"),
                 cccd, phone, "user" + seq);
     }

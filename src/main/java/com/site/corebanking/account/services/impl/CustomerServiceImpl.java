@@ -1,5 +1,6 @@
 package com.site.corebanking.account.services.impl;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,7 @@ import com.site.corebanking.account.dto.requests.UpdateCustomerRequest;
 import com.site.corebanking.account.dto.responses.CustomerResponse;
 import com.site.corebanking.account.mapper.CustomerMapper;
 import com.site.corebanking.account.services.CustomerService;
+import com.site.corebanking.auth.constants.CacheKeyCustomer;
 import com.site.corebanking.core.entities.CustomerEntity;
 import com.site.corebanking.core.entities.CustomerTypeEntity;
 import com.site.corebanking.core.entities.ProvinceEntity;
@@ -41,6 +43,7 @@ public class CustomerServiceImpl implements CustomerService {
     private final CustomerTypeRepository customerTypeRepository;
     private final AccountRepository accountRepository;
     private final CusNoGenerator cusNoGenerator;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -94,7 +97,9 @@ public class CustomerServiceImpl implements CustomerService {
         customerMapper.updateEntity(customer, customerRequest, province, customerType);
 
         try {
-            return customerRepository.saveAndFlush(customer);
+            CustomerEntity saved = customerRepository.saveAndFlush(customer);
+            eventPublisher.publishEvent(new CacheKeyCustomer.ProfileChangeEvent(customer.getCusNo()));
+            return saved;
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(MessageErrorCustomer.INVLAID_EMAIL_OR_PHONE);
         }
@@ -110,6 +115,7 @@ public class CustomerServiceImpl implements CustomerService {
             throw new UnprocessableEntityException(MessageErrorCustomer.HAS_OPEN_ACCOUNTS);
         }
 
+        eventPublisher.publishEvent(new CacheKeyCustomer.ProfileChangeEvent(customer.getCusNo()));
         customer.setDeleted(true);
     }
 

@@ -113,19 +113,9 @@ public class AuthServiceImpl implements AuthService {
         userDeviceRepository.findById(sessionId).ifPresent(session -> session.setRefreshTokenHash(null));
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public ProfileResponse getProfile(String username, RoleEnum role) {
-        return switch (role) {
-            case ADMIN -> ProfileResponse.ofAdmin(username);
-            case USER -> userRepository.findActiveByUsername(username)
-                    .map(ProfileResponse::from)
-                    .orElseThrow(() -> new UnauthorizedException(MessageErrorAuth.INVALID_CREDENTIALS));
-        };
-    }
-
     private TokenResponse issueTokens(UserEntity user, UserDeviceEntity session, String refreshToken) {
-        String accessToken = accessTokenIssuer.issue(user.getUsername(), RoleEnum.USER, session.getId());
+        String accessToken = accessTokenIssuer.issue(user.getUsername(), user.getCustomer().getCusNo(), RoleEnum.USER,
+                session.getId());
         return TokenResponse.bearer(accessToken, authProperties.accessTokenTtl(), refreshToken);
     }
 }

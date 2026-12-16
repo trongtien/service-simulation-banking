@@ -3,18 +3,50 @@ package com.site.corebanking.core.services;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Supplier;
 
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
-public class RedisTemplateService {
+public class RedisAsideService {
     private final StringRedisTemplate redis;
     private final JsonMapper jsonMapper;
+    private static final int DEFAULT_JITTER_PERCENT = 10;
+
+    public <T> T getOrLoad(String key, Class<T> type, Duration ttl, Supplier<T> loader) {
+        try {
+            Optional<T> cached = convertJson(key, type);
+            if (cached.isPresent()) {
+                log.trace("[Redis] Load data from redis with key {}", key);
+                return cached.get();
+            }
+        } catch (JacksonException e) {
+            log.error("Invalid cached data, reload {}: {}", key, e.getMessage());
+        } catch (DataAccessException e) {
+            log.error("Redis is unavailable, skip cache {}: {}", key, e.getMessage());
+            return loader.get();
+        }
+
+        T value = loader.get();
+        if (value != null) {
+            try {
+                save(key, value, ttl, DEFAULT_JITTER_PERCENT);
+            } catch (DataAccessException | JacksonException e) {
+                log.error("Failed to write cache {}: {}", key, e.getMessage());
+            }
+        }
+
+        return value;
+    }
 
     public void save(String key, Object value, Duration baseTtl, int jitterPercent) {
         long baseSeconds = baseTtl.getSeconds();
@@ -36,6 +68,14 @@ public class RedisTemplateService {
 
     public String get(String key) {
         return redis.opsForValue().get(key);
+    }
+
+    public void delete(String key) {
+        try {
+            redis.delete(key);
+        } catch (DataAccessException e) {
+            log.error("Redis Failed to delete cache {}: {}", key, e.getMessage());
+        }
     }
 
     public <T> Optional<T> convertJson(String key, Class<T> type) {

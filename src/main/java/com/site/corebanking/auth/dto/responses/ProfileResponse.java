@@ -1,7 +1,7 @@
 package com.site.corebanking.auth.dto.responses;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-
+import com.site.corebanking.core.entities.AdminEntity;
 import com.site.corebanking.core.entities.UserEntity;
 import com.site.corebanking.core.enums.RoleEnum;
 
@@ -24,7 +24,7 @@ public record ProfileResponse(
                 user.getCustomer().getFullName());
     }
 
-    public static ProfileResponse ofAdmin(String username) {
-        return new ProfileResponse(username, RoleEnum.ADMIN, null, null);
+    public static ProfileResponse ofAdmin(AdminEntity admin) {
+        return new ProfileResponse(admin.getUsername(), RoleEnum.ADMIN, null, null);
     }
 }

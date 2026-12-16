@@ -2,9 +2,7 @@ package com.site.corebanking.account.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -21,13 +19,12 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
-import com.site.corebanking.account.caching.ProvinceCache;
 import com.site.corebanking.account.dto.responses.ProvinceResponse;
 import com.site.corebanking.account.services.impl.ProvinceServiceImpl;
 import com.site.corebanking.core.entities.ProvinceEntity;
 import com.site.corebanking.core.enums.RegionEnum;
 import com.site.corebanking.core.repositories.ProvinceRepository;
-import com.site.corebanking.core.services.RedisTemplateService;
+import com.site.corebanking.core.services.RedisAsideService;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -53,8 +50,8 @@ class ProvinceServiceTest {
     @BeforeEach
     void setUp() {
         when(redisTemplate.opsForValue()).thenReturn(redisValues);
-        RedisTemplateService redis = new RedisTemplateService(redisTemplate, JsonMapper.builder().build());
-        provinceService = new ProvinceServiceImpl(provinceRepository, new ProvinceCache(redis));
+        RedisAsideService redis = new RedisAsideService(redisTemplate, JsonMapper.builder().build());
+        provinceService = new ProvinceServiceImpl(provinceRepository, redis);
     }
 
     @Test
@@ -77,7 +74,6 @@ class ProvinceServiceTest {
     void redis_down_falls_back_to_database() {
         RedisConnectionFailureException down = new RedisConnectionFailureException("down");
         when(redisValues.get(KEY)).thenThrow(down);
-        doThrow(down).when(redisValues).set(anyString(), anyString(), any(Duration.class));
         givenProvinceInDatabase();
 
         assertEquals(PROVINCES, provinceService.getAll());

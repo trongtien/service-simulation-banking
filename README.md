@@ -169,7 +169,7 @@ Khi app đang chạy, Swagger UI ở `http://localhost:8080/swagger-ui.html`, g�
 | Nhóm | Gồm | OpenAPI JSON |
 |---|---|---|
 | User - Khách hàng | Đăng ký, đăng nhập, refresh, đăng xuất của khách hàng, `/auth/me`, `/provinces`, xem tài khoản và giao dịch của mình, nộp, rút, chuyển khoản trên tài khoản của mình, khóa và mở khóa tài khoản của mình | `/v3/api-docs/user` |
-| Admin - Quản trị | `/auth/admin/*`, `/auth/me` và mọi API nghiệp vụ | `/v3/api-docs/admin` |
+| Admin - Quản trị | `/auth/admin/*` và mọi API nghiệp vụ | `/v3/api-docs/admin` |
 
 Mỗi nhóm chỉ hiện API mà role đó gọi được. Swagger đọc chung annotation phân quyền trên controller (xem [Cách kiểm tra quyền](#cách-kiểm-tra-quyền)), nên đổi quyền thì Swagger tự đổi theo.
 
@@ -190,9 +190,9 @@ Gửi access token ở header của mỗi request: `Authorization: Bearer <acces
 | Ai gọi được | Endpoint |
 |---|---|
 | Không cần đăng nhập | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/admin/login`, `/auth/admin/refresh`, Swagger UI, `/actuator/health` |
-| `USER` (khách hàng) và `ADMIN` | `GET /auth/me`, `GET /provinces`, `GET /accounts/{id}`, `GET /transactions`, `GET /transactions/{id}`, `POST /transactions/deposit`, `POST /transactions/withdraw`, `POST /transactions/transfer`, `GET /transactions/transfer/{id}` |
-| Chỉ `USER` | `POST /auth/logout`, `POST /accounts/{id}/lock`, `POST /accounts/{id}/unlock` |
-| Chỉ `ADMIN` | `POST /auth/admin/logout` và mọi endpoint còn lại |
+| `USER` (khách hàng) và `ADMIN` | `GET /provinces`, `GET /accounts/{id}`, `GET /transactions`, `GET /transactions/{id}`, `POST /transactions/deposit`, `POST /transactions/withdraw`, `POST /transactions/transfer`, `GET /transactions/transfer/{id}` |
+| Chỉ `USER` | `GET /auth/me`, `POST /auth/logout`, `POST /accounts/{id}/lock`, `POST /accounts/{id}/unlock` |
+| Chỉ `ADMIN` | `GET /auth/admin/me`, `POST /auth/admin/logout` và mọi endpoint còn lại |
 
 `USER` chỉ xem được tài khoản và giao dịch **của chính mình**, và chỉ nộp, rút, chuyển khoản được **trên tài khoản của mình**. `ADMIN` không bị giới hạn. Với `USER`:
 
@@ -322,7 +322,8 @@ Mọi lỗi trả về cùng một định dạng:
 | POST | `/auth/admin/login` | Admin đăng nhập | 200 |
 | POST | `/auth/admin/refresh` | Admin đổi refresh token lấy cặp token mới | 200 |
 | POST | `/auth/admin/logout` | Admin đăng xuất | 204 |
-| GET | `/auth/me` | Xem người đang đăng nhập | 200 |
+| GET | `/auth/me` | Xem khách hàng đang đăng nhập | 200 |
+| GET | `/auth/admin/me` | Xem admin đang đăng nhập | 200 |
 | POST | `/customers` | Tạo khách hàng | 200 |
 | GET | `/customers/{id}` | Xem khách hàng | 200 |
 | PUT | `/customers/{id}` | Cập nhật khách hàng | 200 |
@@ -407,7 +408,7 @@ Body: `{"refreshToken": "..."}`. Trả cặp token mới theo cùng định dạ
 
 Không có body. Kết thúc phiên của access token đang dùng, các thiết bị khác không bị ảnh hưởng. Trả `204`.
 
-#### `GET /auth/me`: người đang đăng nhập
+#### `GET /auth/me` và `GET /auth/admin/me`: người đang đăng nhập
 
 Trả cùng định dạng như response đăng ký. Với admin chỉ có `username` và `role`.
 
