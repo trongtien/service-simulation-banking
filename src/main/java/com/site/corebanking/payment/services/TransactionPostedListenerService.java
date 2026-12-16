@@ -19,7 +19,7 @@ public class TransactionPostedListenerService {
     @Async("applicationTaskExecutor")
     @TransactionalEventListener
     public void onTransactionPosted(TransactionPostedEvent event) {
-        log.debug("Fraud check: transaction {} ({}, amount {}) of account {}, virtual thread: {}",
+        log.debug("[Transaction Listen]: transaction {} ({}, amount {}) of account {}, virtual thread: {}",
                 event.transactionId(), event.transactionType(), event.amount(), event.accountId(),
                 Thread.currentThread().isVirtual());
         try {

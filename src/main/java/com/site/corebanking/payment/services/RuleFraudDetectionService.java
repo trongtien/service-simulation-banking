@@ -1,6 +1,5 @@
 package com.site.corebanking.payment.services;
 
-import java.util.List;
 import java.util.Set;
 
 import org.springframework.resilience.annotation.ConcurrencyLimit;
@@ -21,7 +20,7 @@ public class RuleFraudDetectionService {
     public static final Set<TransactionTypeEnum> INSPECTED_TYPES = Set.of(
             TransactionTypeEnum.DEPOSIT, TransactionTypeEnum.WITHDRAW, TransactionTypeEnum.TRANSFER_OUT);
 
-    private final List<AlertFraudRuleService> rules;
+    private final RuleTransactionPipeline pipeline;
     private final AlertRepository alertRepository;
 
     @ConcurrencyLimit(limitString = "${app.fraud.max-concurrent-checks}")
@@ -29,19 +28,19 @@ public class RuleFraudDetectionService {
         if (!INSPECTED_TYPES.contains(transaction.transactionType())) {
             return;
         }
-        for (AlertFraudRuleService rule : rules) {
-            rule.check(transaction).ifPresent(description -> save(transaction, rule, description));
+        for (RuleTransactionPipeline.TransactionValidTime violation : pipeline.execute(transaction)) {
+            save(transaction, violation);
         }
     }
 
-    private void save(TransactionPostedEvent transaction, AlertFraudRuleService rule, String description) {
+    private void save(TransactionPostedEvent transaction, RuleTransactionPipeline.TransactionValidTime violation) {
         AlertEntity alert = new AlertEntity();
         alert.setTransactionId(transaction.transactionId());
         alert.setAccountId(transaction.accountId());
-        alert.setAlertRule(rule.type());
-        alert.setDescription(description);
+        alert.setAlertRule(violation.rule());
+        alert.setDescription(violation.description());
         alertRepository.save(alert);
-        log.warn("Alert {} created: {} on transaction {} of account {}: {}", alert.getId(), rule.type(),
-                transaction.transactionId(), transaction.accountId(), description);
+        log.trace("Alert {} created: {} on transaction {} of account {}: {}", alert.getId(), violation.rule(),
+                transaction.transactionId(), transaction.accountId(), violation.description());
     }
 }

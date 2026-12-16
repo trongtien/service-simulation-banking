@@ -1,11 +1,14 @@
 package com.site.corebanking.core.services;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
 import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.core.RedisOperations;
+import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +24,34 @@ public class RedisAsideService {
     private final StringRedisTemplate redis;
     private final JsonMapper jsonMapper;
     private static final int DEFAULT_JITTER_PERCENT = 10;
+
+    public long countInTime(String key, String member, long currentTimeMs, Duration timeValidAccept) {
+        // currentTimeMs time record
+        // timeValidAccept between time
+        // cutoffMs remove old record not in beetween
+        long cutoffMs = currentTimeMs - timeValidAccept.toMillis();
+
+        List<Object> results = redis.execute(new SessionCallback<List<Object>>() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <K, V> List<Object> execute(RedisOperations<K, V> operations) {
+                RedisOperations<String, String> ops = (RedisOperations<String, String>) operations;
+                ops.multi();
+                ops.opsForZSet().removeRangeByScore(key, 0, cutoffMs);
+                ops.opsForZSet().add(key, member, currentTimeMs);
+                ops.expire(key, timeValidAccept);
+                ops.opsForZSet().zCard(key);
+
+                return ops.exec();
+            }
+        });
+
+        log.trace("[Redis] - Set count for key {}", key);
+        log.trace("[Redis] - key {} - ctums {} - currentTimeMs {} - timeValidAccept {} - count value {} ",
+                key, cutoffMs, timeValidAccept, results.getLast());
+
+        return (long) results.getLast();
+    }
 
     public <T> T getOrLoad(String key, Class<T> type, Duration ttl, Supplier<T> loader) {
         try {
