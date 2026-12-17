@@ -1,6 +1,6 @@
 package com.site.corebanking.payment.services;
 
-imort java.math.BigDecimal;
+import java.math.BigDecimal;
 
 import com.site.corebanking.core.entities.AccountEntity;
 
