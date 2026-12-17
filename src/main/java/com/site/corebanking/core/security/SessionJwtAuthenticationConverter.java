@@ -10,8 +10,8 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 
-import com.site.corebanking.core.constants.CacheKeyAdmin;
-import com.site.corebanking.core.constants.CacheKeyCustomer;
+import com.site.corebanking.core.constants.CacheSessionKeyAdmin;
+import com.site.corebanking.core.constants.CacheSessionKeyCustomer;
 import com.site.corebanking.core.enums.RoleEnum;
 import com.site.corebanking.core.repositories.AdminDeviceRepository;
 import com.site.corebanking.core.repositories.UserDeviceRepository;
@@ -20,10 +20,10 @@ import com.site.corebanking.core.services.RedisAsideService;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Chạy sau khi chữ ký và thời hạn của JWT đã hợp lệ: kiểm tra thêm trong DB để
- * đăng xuất, khóa admin hay xóa
- * khách hàng có hiệu lực ngay, không phải chờ access token hết hạn. Đổi lại mỗi
- * request tốn thêm 1 câu SELECT.
+ * Chạy sau khi chữ ký và thời hạn của JWT đã hợp lệ: kiểm tra thêm phiên đăng
+ * nhập để đăng xuất, khóa admin hay xóa khách hàng có hiệu lực ngay, không chờ
+ * access token hết hạn. Phiên được lưu ở Redis, key bị xóa sau khi commit
+ * (RedisSessionListener). Sửa thẳng trong DB thì chậm tối đa bằng thời hạn key.
  */
 @Component
 @RequiredArgsConstructor
@@ -41,7 +41,7 @@ public class SessionJwtAuthenticationConverter implements Converter<Jwt, Abstrac
         // Token admin phát hành trước khi có admin_devices không có sid
         boolean active = sessionId != null && switch (role) {
             /*
-             * Update add redis get data, reduce call api database
+             * Đọc Redis trước để giảm số lần gọi DB
             */
             case ADMIN -> isCheckActiveSessionAdmin(sessionId);
             case USER -> isCheckActiveSessionCustomer(sessionId);
@@ -55,20 +55,22 @@ public class SessionJwtAuthenticationConverter implements Converter<Jwt, Abstrac
     }
 
     private boolean isCheckActiveSessionCustomer(String sessionId) {
+        Long sessionConvertLong = Long.valueOf(sessionId);
         return redisAsideService.getOrLoad(
-            CacheKeyCustomer.SESSION_CUSTOMER_REFIX,
+            CacheSessionKeyCustomer.getSessionPrefix(sessionConvertLong),
             Boolean.class,
-            CacheKeyCustomer.SESSION_CUSTOMER_TTL,
-            () -> userDeviceRepository.existsActiveSession(Long.valueOf(sessionId))
+            CacheSessionKeyCustomer.SESSION_CUSTOMER_TTL,
+            () -> userDeviceRepository.existsActiveSession(sessionConvertLong)
         );
     }
 
     private boolean isCheckActiveSessionAdmin(String sessionId) {
+        Long sessionConvertLong = Long.valueOf(sessionId);
         return redisAsideService.getOrLoad(
-            CacheKeyAdmin.SESSION_ADMIN_REFIX,
+            CacheSessionKeyAdmin.getSessionPrefix(sessionConvertLong),
             Boolean.class,
-            CacheKeyAdmin.SESSION_ADMIN_TTL,
-            () -> adminDeviceRepository.existsActiveSession(Long.valueOf(sessionId))
+            CacheSessionKeyAdmin.SESSION_ADMIN_TTL,
+            () -> adminDeviceRepository.existsActiveSession(sessionConvertLong)
         );
     }
 }

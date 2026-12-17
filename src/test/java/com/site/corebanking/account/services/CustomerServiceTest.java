@@ -39,6 +39,7 @@ import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.CustomerRepository;
 import com.site.corebanking.core.repositories.CustomerTypeRepository;
 import com.site.corebanking.core.repositories.ProvinceRepository;
+import com.site.corebanking.core.security.SessionRevokeService;
 import com.site.corebanking.core.services.CusNoGenerator;
 
 @ExtendWith(MockitoExtension.class)
@@ -57,6 +58,9 @@ public class CustomerServiceTest {
 
     @Mock
     private AccountRepository accountRepository;
+
+    @Mock
+    private SessionRevokeService sessionRevokeService;
 
     @Mock
     private CusNoGenerator cusNoGenerator;

@@ -25,6 +25,7 @@ import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.CustomerRepository;
 import com.site.corebanking.core.repositories.CustomerTypeRepository;
 import com.site.corebanking.core.repositories.ProvinceRepository;
+import com.site.corebanking.core.security.SessionRevokeService;
 import com.site.corebanking.core.services.CusNoGenerator;
 import com.site.corebanking.core.services.SpecificationBuilder;
 import com.site.corebanking.core.utils.CommonPaginationQuery;
@@ -42,6 +43,7 @@ public class CustomerServiceImpl implements CustomerService {
     private final ProvinceRepository provinceRepository;
     private final CustomerTypeRepository customerTypeRepository;
     private final AccountRepository accountRepository;
+    private final SessionRevokeService sessionRevokeService;
     private final CusNoGenerator cusNoGenerator;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -117,6 +119,8 @@ public class CustomerServiceImpl implements CustomerService {
 
         eventPublisher.publishEvent(new CacheKeyCustomer.ProfileChangeEvent(customer.getCusNo()));
         customer.setDeleted(true);
+
+        sessionRevokeService.revokeCustomerSessions(customer.getCusNo());
     }
 
     @Override

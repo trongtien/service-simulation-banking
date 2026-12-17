@@ -1,5 +1,6 @@
 package com.site.corebanking.core.repositories;
 
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -17,6 +18,10 @@ public interface AdminDeviceRepository extends JpaRepository<AdminDeviceEntity, 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from AdminDeviceEntity d where d.refreshTokenHash = :hash")
     Optional<AdminDeviceEntity> findByRefreshTokenHashForUpdate(@Param("hash") String hash);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from AdminDeviceEntity d where d.admin.id = :adminId and d.refreshTokenHash is not null order by d.id")
+    List<AdminDeviceEntity> findActiveSessionsForUpdate(@Param("adminId") Long adminId);
 
     @Query("""
             select count(d) > 0

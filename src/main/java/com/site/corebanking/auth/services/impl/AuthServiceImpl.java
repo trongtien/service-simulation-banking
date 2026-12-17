@@ -3,6 +3,7 @@ package com.site.corebanking.auth.services.impl;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,6 +18,7 @@ import com.site.corebanking.auth.dto.responses.TokenResponse;
 import com.site.corebanking.auth.services.AuthService;
 import com.site.corebanking.auth.services.PasswordVerifier;
 import com.site.corebanking.auth.services.RefreshTokens;
+import com.site.corebanking.core.constants.CacheSessionKeyCustomer;
 import com.site.corebanking.core.entities.CustomerEntity;
 import com.site.corebanking.core.entities.UserDeviceEntity;
 import com.site.corebanking.core.entities.UserEntity;
@@ -42,6 +44,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordVerifier passwordVerifier;
     private final AccessTokenIssuer accessTokenIssuer;
     private final AuthProperties authProperties;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Override
     @Transactional
@@ -111,6 +114,9 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public void logout(Long sessionId) {
         userDeviceRepository.findById(sessionId).ifPresent(session -> session.setRefreshTokenHash(null));
+
+        CacheSessionKeyCustomer.RevokeSessionEvent event = new CacheSessionKeyCustomer.RevokeSessionEvent(sessionId);
+        applicationEventPublisher.publishEvent(event);
     }
 
     private TokenResponse issueTokens(UserEntity user, UserDeviceEntity session, String refreshToken) {

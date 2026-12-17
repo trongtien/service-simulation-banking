@@ -3,6 +3,7 @@ package com.site.corebanking.auth.services.impl;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,6 +14,7 @@ import com.site.corebanking.auth.dto.responses.TokenResponse;
 import com.site.corebanking.auth.services.AdminAuthService;
 import com.site.corebanking.auth.services.PasswordVerifier;
 import com.site.corebanking.auth.services.RefreshTokens;
+import com.site.corebanking.core.constants.CacheSessionKeyAdmin;
 import com.site.corebanking.core.entities.AdminDeviceEntity;
 import com.site.corebanking.core.entities.AdminEntity;
 import com.site.corebanking.core.enums.AdminStatusEnum;
@@ -34,6 +36,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     private final PasswordVerifier passwordVerifier;
     private final AccessTokenIssuer accessTokenIssuer;
     private final AuthProperties authProperties;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -72,6 +75,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     @Transactional
     public void logout(Long sessionId) {
         adminDeviceRepository.findById(sessionId).ifPresent(session -> session.setRefreshTokenHash(null));
+        eventPublisher.publishEvent(new CacheSessionKeyAdmin.RevokeSessionEvent(sessionId));
     }
 
     private TokenResponse issueTokens(AdminDeviceEntity session, String refreshToken) {

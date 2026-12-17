@@ -18,6 +18,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.site.corebanking.account.constants.MessageErrorAccount;
 import com.site.corebanking.account.constants.MessageErrorCustomer;
@@ -42,6 +43,7 @@ import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.AccountStatusHistoryRepository;
 import com.site.corebanking.core.repositories.AdminRepository;
 import com.site.corebanking.core.repositories.CustomerRepository;
+import com.site.corebanking.core.security.SessionRevokeService;
 import com.site.corebanking.core.utils.CommonPaginationQuery;
 
 @ExtendWith(MockitoExtension.class)
@@ -61,6 +63,12 @@ class AccountServiceTest {
 
     @Mock
     private AdminRepository adminRepository;
+
+    @Mock
+    private SessionRevokeService sessionRevokeService;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @Spy
     private AccountMapper accountMapper;

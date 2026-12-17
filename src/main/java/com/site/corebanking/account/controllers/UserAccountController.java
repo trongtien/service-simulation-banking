@@ -31,7 +31,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/accounts")
-@RequireRole({ RoleEnum.USER, RoleEnum.ADMIN })
+@RequireRole(RoleEnum.USER)
 @RequiredArgsConstructor
 @Tag(name = "My account", description = "Customer actions on their own accounts")
 public class UserAccountController {

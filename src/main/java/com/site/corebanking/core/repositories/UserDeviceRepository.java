@@ -1,5 +1,6 @@
 package com.site.corebanking.core.repositories;
 
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -21,6 +22,10 @@ public interface UserDeviceRepository extends JpaRepository<UserDeviceEntity, Lo
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from UserDeviceEntity d where d.refreshTokenHash = :hash")
     Optional<UserDeviceEntity> findByRefreshTokenHashForUpdate(@Param("hash") String hash);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from UserDeviceEntity d where d.cusNo = :cusNo and d.refreshTokenHash is not null order by d.id")
+    List<UserDeviceEntity> findActiveSessionsForUpdate(@Param("cusNo") String cusNo);
 
     /** Phiên chưa đăng xuất và khách hàng chưa bị xóa. */
     @Query("""

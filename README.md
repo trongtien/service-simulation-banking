@@ -24,7 +24,7 @@ Chọn 1 trong 2 cách.
 
 #### Cách 1: chạy tất cả bằng Docker
 
-Dùng khi chỉ cần app chạy để gọi API. Docker build app rồi bật PostgreSQL, Redis và app:
+Dùng khi chỉ cần app chạy để gọi API. Docker build app rồi bật PostgreSQL, Redis, app, Prometheus và Grafana:
 
 ```bash
 cd infra
@@ -52,9 +52,10 @@ Chạy bằng IDE thì bật `db` và `redis` như trên, rồi Run class `MiniC
 
 | Địa chỉ | Nội dung |
 |---|---|
-| `http://localhost:8080/actuator/health` | Trạng thái app, `UP` là chạy tốt |
+| `http://localhost:8081/actuator/health` | Trạng thái app, `UP` là chạy tốt |
 | `http://localhost:8080/swagger-ui.html` | Swagger UI, gọi thử API |
 | `localhost:5432` | PostgreSQL, db/user/password mặc định đều là `corebanking` |
+| `http://localhost:3000/d/core-banking-admin` | Dashboard Grafana (cách 1). Đăng nhập `admin`, mật khẩu là `GRAFANA_PASSWORD` trong `infra/.env`, để trống thì là `admin` |
 
 Đăng nhập admin qua `POST /auth/admin/login` bằng tài khoản ở bước 1. Muốn có sẵn khách hàng và giao dịch để thử thì nạp [dữ liệu mẫu](#dữ-liệu-mẫu).
 
@@ -86,7 +87,9 @@ Mã nguồn chia theo **nghiệp vụ** (package by feature): mỗi module chứ
 
 ```text
 mini-core-banking-api/
+├── docs/images/                    Ảnh dùng trong README
 ├── infra/                          Docker: Dockerfile, docker-compose.yml, .env.example
+│   ├── prometheus/, grafana/       Thu thập số liệu và dashboard giám sát
 │   └── data-init-example/          Script nạp dữ liệu mẫu (xem phần Dữ liệu mẫu)
 ├── src/main/java/com/site/corebanking/
 │   ├── MiniCoreBankingApiApplication.java
@@ -154,7 +157,7 @@ Các exception nghiệp vụ, cùng một `@RestControllerAdvice` chuyển chún
 
 | Module | Chức năng | Endpoint |
 |---|---|---|
-| `auth/` | Khách hàng tự đăng ký tài khoản đăng nhập, đăng nhập, refresh token, đăng xuất. Đăng nhập, refresh token, đăng xuất cho admin | `/auth`, `/auth/admin` |
+| `auth/` | Khách hàng tự đăng ký tài khoản đăng nhập, đăng nhập, refresh token, đăng xuất. Đăng nhập, refresh token, đăng xuất, khóa và mở khóa admin | `/auth`, `/auth/admin`, `/admins` |
 | `account/` | Khách hàng: tạo mới (tự sinh mã khách hàng `cusNo`), cập nhật, xoá mềm, tìm kiếm. Tài khoản: mở, đổi hạn mức giao dịch và trạng thái (khóa/mở khóa), đóng, tìm kiếm. Danh mục 34 tỉnh/thành | `/customers`, `/accounts`, `/provinces` |
 | `payment/` | Nộp tiền, rút tiền, chuyển khoản giữa 2 tài khoản, tính phí giao dịch, tra cứu lịch sử giao dịch | `/transactions` |
 | `report/` | Thống kê tài khoản và giao dịch theo hạng số dư, khách hàng theo tỉnh/thành. Báo cáo tài chính theo kỳ, xuất file Excel/PDF | `/statistics`, `/reports` |
@@ -189,7 +192,7 @@ Gửi access token ở header của mỗi request: `Authorization: Bearer <acces
 
 | Ai gọi được | Endpoint |
 |---|---|
-| Không cần đăng nhập | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/admin/login`, `/auth/admin/refresh`, Swagger UI, `/actuator/health` |
+| Không cần đăng nhập | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/admin/login`, `/auth/admin/refresh`, Swagger UI, `/actuator/health` và `/actuator/prometheus` (port 8081) |
 | `USER` (khách hàng) và `ADMIN` | `GET /provinces`, `GET /accounts/{id}`, `GET /transactions`, `GET /transactions/{id}`, `POST /transactions/deposit`, `POST /transactions/withdraw`, `POST /transactions/transfer`, `GET /transactions/transfer/{id}` |
 | Chỉ `USER` | `GET /auth/me`, `POST /auth/logout`, `POST /accounts/{id}/lock`, `POST /accounts/{id}/unlock` |
 | Chỉ `ADMIN` | `GET /auth/admin/me`, `POST /auth/admin/logout` và mọi endpoint còn lại |
@@ -249,7 +252,7 @@ Quy tắc khi gắn:
 - Gắn được ở class hoặc method. Annotation trên method thay thế annotation trên class, không cộng dồn.
 - Một chỗ gắn nhiều annotation thì lấy cái chặt nhất: `@RequireRole`, `@PrivateEndpoint`, rồi `@PublicEndpoint`.
 - Không gắn `@PublicEndpoint` ở class, vì API thêm sau sẽ tự động thành public.
-- Swagger UI và `/actuator/health` không phải controller của project nên vẫn khai báo theo URL, ở `INFRA_PATHS` trong `SecurityConfig`.
+- Swagger UI, `/actuator/health` và `/actuator/prometheus` không phải controller của project nên vẫn khai báo theo URL, ở `INFRA_PATHS` trong `SecurityConfig`.
 
 #### Phân trang
 
@@ -324,6 +327,8 @@ Mọi lỗi trả về cùng một định dạng:
 | POST | `/auth/admin/logout` | Admin đăng xuất | 204 |
 | GET | `/auth/me` | Xem khách hàng đang đăng nhập | 200 |
 | GET | `/auth/admin/me` | Xem admin đang đăng nhập | 200 |
+| POST | `/admins/{username}/lock` | Khóa một admin | 204 |
+| POST | `/admins/{username}/unlock` | Mở khóa một admin | 204 |
 | POST | `/customers` | Tạo khách hàng | 200 |
 | GET | `/customers/{id}` | Xem khách hàng | 200 |
 | PUT | `/customers/{id}` | Cập nhật khách hàng | 200 |
@@ -357,7 +362,7 @@ Mọi lỗi trả về cùng một định dạng:
 | Refresh token | Tính từ lúc đăng nhập, refresh không gia hạn thêm. Khách hàng: 7 ngày (`app.auth.refresh-token-ttl`). Admin: 12 giờ (`app.auth.admin-refresh-token-ttl`) | Chuỗi ngẫu nhiên, dùng được 1 lần. DB chỉ lưu SHA-256 |
 
 - Mỗi lần đăng nhập mở một phiên riêng (1 dòng trong `user_devices` với khách hàng, `admin_devices` với admin), nên đăng nhập được trên nhiều thiết bị cùng lúc.
-- Mỗi request đều kiểm tra phiên trong DB: đăng xuất, khóa admin (`admin_status = 'LOCKED'`) hay xoá khách hàng có hiệu lực ngay, không chờ access token hết hạn.
+- Mỗi request đều kiểm tra phiên: đăng xuất, khóa admin (`admin_status = 'LOCKED'`) hay xoá khách hàng có hiệu lực ngay, không chờ access token hết hạn. Phiên đọc từ Redis trước (lưu khoảng 30 giây), không có mới hỏi DB; key bị xoá khi phiên kết thúc. Khóa admin phải gọi API `/admins/{username}/lock`; sửa thẳng trong DB thì chậm tối đa khoảng 30 giây.
 - Admin đầu tiên được tạo lúc khởi động từ biến môi trường `ADMIN_USERNAME`, `ADMIN_PASSWORD`, xem `infra/README.md`.
 
 #### `POST /auth/register`: khách hàng đăng ký
@@ -411,6 +416,15 @@ Không có body. Kết thúc phiên của access token đang dùng, các thiết
 #### `GET /auth/me` và `GET /auth/admin/me`: người đang đăng nhập
 
 Trả cùng định dạng như response đăng ký. Với admin chỉ có `username` và `role`.
+
+#### `POST /admins/{username}/lock` và `POST /admins/{username}/unlock`: khóa, mở khóa admin
+
+Chỉ admin gọi được, không có body, trả `204`. Khóa thì mọi phiên của admin đó kết thúc ngay. Cả khóa và mở khóa đều xoá profile của admin đó trong Redis. Mở khóa xong phải đăng nhập lại, phiên cũ không dùng lại được. Người khóa chỉ được ghi vào log, chưa lưu lịch sử trong DB.
+
+| Status | `message` |
+|---|---|
+| 404 | `Admin not found` |
+| 422 | `You cannot lock your own admin account` |
 
 ### Khách hàng (`/customers`)
 
@@ -567,6 +581,7 @@ Không tìm thấy: `404 Account ID not found`.
 | `statusReason` | string | Khi trạng thái thay đổi | Lý do, tối đa 255 ký tự |
 
 - `ACTIVE` và `LOCKED` đổi qua lại tự do. Tài khoản `LOCKED` không nộp, rút, chuyển hay nhận chuyển khoản được.
+- Admin chuyển tài khoản sang `LOCKED` thì khách hàng bị đăng xuất ngay trên mọi thiết bị, kể cả khi còn tài khoản khác không bị khóa. Khách hàng vẫn đăng nhập lại để xem được. Admin khóa hay mở khóa đều xoá profile của khách hàng trong Redis.
 - Chuyển sang `CLOSED` chỉ khi số dư bằng 0. `CLOSED` là trạng thái cuối: tài khoản đã đóng không sửa được nữa.
 - Mỗi lần trạng thái thay đổi, hệ thống ghi 1 dòng vào lịch sử trạng thái trong cùng transaction. Chỉ đổi hạn mức thì không ghi và không cần `statusReason`.
 
@@ -930,6 +945,94 @@ Xuất Excel/PDF là tác vụ nặng, nên project đo bằng k6 xem nhiều ng
 Giới hạn 2 lượt giữ cho API khác không bị chậm, mà số file xuất được còn nhiều hơn, nên app dùng cấu hình C.
 
 Chi tiết máy đo, từng lần chạy, giải thích và cách chạy lại: **[Báo cáo đo hiệu năng xuất file](k6/report/README.md)**.
+
+## Load test API khách hàng
+
+Đo bằng k6 và theo dõi bằng Grafana để biết app chịu được bao nhiêu tải và chỗ nào nghẽn trước.
+
+**Kết luận: app chạy ổn tới 200 lượt/giây và quá tải ở 300 lượt/giây.** Ở mức 300, p95 tăng từ 46 ms lên 2,33 giây vì CPU máy đã hết và request phải xếp hàng chờ kết nối database. Không có request nào bị lỗi.
+
+### Cách đo
+
+| Thông tin | Giá trị |
+|---|---|
+| Script | [`k6/customer/load.js`](k6/customer/load.js) |
+| Mức tải | 50, 100, 200, 300 lượt/giây. Mỗi mức tăng dần trong 10 giây, giữ 2 phút, rồi nghỉ 25 giây |
+| Thao tác | Xem khách hàng 40%, tìm theo CCCD 15%, sửa 15%, tìm theo từ khoá 10%, lật trang 10%, thêm mới 10%. Một lượt sửa gồm 2 request: sửa rồi đọc lại |
+| Kiểm tra | Mọi response đều được kiểm tra đúng/sai, không chỉ đo thời gian |
+| Ngưỡng đạt | p95 dưới 300 ms (xem, tìm theo CCCD) hoặc 500 ms (thao tác còn lại), không có request lỗi, không bỏ lượt nào. Ngưỡng là giả định, đề bài không quy định |
+| Dữ liệu | Khoảng 4.400 khách hàng lúc bắt đầu, 12.200 lúc kết thúc (bài test tự thêm mới) |
+| Máy đo | Laptop Intel Core i5-5200U (2 nhân, 4 luồng), RAM 8 GB. App, PostgreSQL, Redis và k6 chạy chung trên máy này |
+
+Chạy lại từ thư mục gốc của project, khi app đang chạy bằng Docker:
+
+```bash
+k6() { docker run --rm --network host --env-file infra/.env -v "$PWD/k6:/k6:ro" "${@:2}" grafana/k6 run "/k6/$1"; }
+
+k6 data/seed-customers.js -e TOTAL=4000             # tạo khách hàng mẫu
+k6 customer/load.js -e RATE=200 -e DURATION=2m      # đổi RATE để thử mức khác
+```
+
+Xem biểu đồ trong lúc chạy ở `http://localhost:3000/d/core-banking-admin`.
+
+### Kết quả
+
+| | 50 lượt/giây | 100 lượt/giây | 200 lượt/giây | 300 lượt/giây |
+|---|---:|---:|---:|---:|
+| Request/giây app xử lý | 58 | 115 | 230 | 318 |
+| p95 mọi request | 28,6 ms | 28,3 ms | 46,1 ms | **2.330 ms** |
+| p99 mọi request | 41,9 ms | 42,4 ms | 175,5 ms | **3.440 ms** |
+| p95 xem khách hàng | 11,0 ms | 8,4 ms | 22,9 ms | **2.120 ms** |
+| p95 tìm theo từ khoá | 45,3 ms | 44,1 ms | 99,9 ms | **2.650 ms** |
+| Request lỗi | 0 | 0 | 0 | 0 |
+| Lượt k6 phải bỏ vì app không theo kịp | 0 | 0 | 0 | **2.551** |
+| CPU cả máy, trung bình | 47% | 43% | 61% | **99%** |
+| Kết nối DB đang dùng, cao nhất (tối đa 10) | 1 | 3 | 5 | **10** |
+| Request đang chờ kết nối DB, trung bình | 0 | 0 | 0 | **249** |
+| Thời gian chờ mỗi lần lấy kết nối DB | 0,01 ms | 0,01 ms | 2,0 ms | **394 ms** |
+| Đạt ngưỡng | Có | Có | Có | **Không** |
+
+Bốn bậc trên biểu đồ request/giây là 4 mức tải. Ở bậc cuối, p95 vượt hẳn 2 đường ngưỡng:
+
+![Dashboard tổng quan trong lúc load test](docs/images/load-test/tong-quan.png)
+
+| Kết nối database | CPU |
+|---|---|
+| ![Số kết nối DB đang dùng và đang chờ](docs/images/load-test/ket-noi-db.png) | ![CPU của app và của cả máy](docs/images/load-test/cpu.png) |
+| Ở mức 300, cả 10 kết nối đều bận và có tới 289 request xếp hàng | CPU cả máy chạm 100% cùng lúc đó |
+
+### Vì sao nghẽn ở 300 lượt/giây
+
+1. CPU của máy đã hết. Trên tổng 400% (4 luồng), PostgreSQL dùng khoảng 178%, app 141%, k6 48%.
+2. Truy vấn chậm đi vì thiếu CPU, nên mỗi kết nối DB bị giữ lâu hơn: từ 2,5 ms (mức 100) lên 14,1 ms.
+3. Pool chỉ có 10 kết nối (mặc định của Hikari) nên cạn. App chạy Virtual Threads, nhận mọi request vào cùng lúc, nên phần dư dồn lại ở hàng chờ.
+4. Mỗi request lấy kết nối 2 lần, mỗi lần chờ 394 ms. Cộng lại gần bằng thời gian phản hồi trung bình là 795 ms: **gần như toàn bộ thời gian là chờ, không phải xử lý**.
+
+### Vấn đề hiện tại và hướng tối ưu
+
+Xếp theo thứ tự nên làm. Các hướng này **chưa được áp dụng** vào app.
+
+| # | Vấn đề | Số liệu | Hướng tối ưu |
+|---|---|---|---|
+| 1 | Tìm theo từ khoá phải đọc cả bảng `customers`, vì `LIKE '%từ khoá%'` không dùng được index thường. Càng nhiều khách hàng càng chậm | 18,1 ms mỗi câu trên 12.210 khách hàng. Các API tìm kiếm chiếm 51–59% tổng thời gian truy vấn ở mức 50 và 100 | Index `GIN` với extension `pg_trgm` trên `lower(full_name)`, `lower(email)`, `lower(phone)`. Thử trên bản sao database: còn **0,9 ms** |
+| 2 | Request nào cũng phải hỏi DB xem phiên đăng nhập còn hiệu lực không (`existsActiveSession`), nên tốn gấp đôi lượt lấy kết nối | 638 lượt lấy kết nối mỗi giây cho 318 request/giây | Lưu trạng thái phiên vào Redis bằng `RedisAsideService`. Phải xoá key khi đăng xuất, khóa admin, xoá khách hàng để vẫn có hiệu lực ngay |
+| 3 | Thêm và sửa khách hàng luôn đọc lại tỉnh/thành và loại khách hàng từ DB, dù gần như không đổi | 139 truy vấn mỗi giây ở mức 300 | Cache 2 danh mục này |
+| 4 | Khi quá tải, app nhận hết request rồi để chờ, nên ai cũng chậm, kể cả API nhẹ như xem khách hàng | Tới 289 request chờ cùng lúc | Giới hạn số request xử lý đồng thời, phần dư trả lỗi 503 sớm |
+| 5 | Lật trang dùng `OFFSET` kèm `count(*)`, trang càng sâu đọc càng nhiều dòng | Trang 61: 3,9 ms, cộng 1,9 ms để đếm | Chưa gấp. Khi dữ liệu lớn, chuyển sang phân trang theo `id` |
+
+Trong ảnh dưới, `existsActiveSession` đứng đầu không phải vì câu SQL chậm (chỉ 0,8 ms ở mức 50) mà vì nó là truy vấn đầu tiên của mỗi request, nên gánh luôn thời gian chờ kết nối. `findAll`, dùng cho các API tìm kiếm, mới là truy vấn nặng nhất:
+
+![10 truy vấn chậm nhất](docs/images/load-test/truy-van-cham.png)
+
+- **Chưa nên tăng số kết nối của pool.** CPU đã hết, thêm kết nối chỉ làm nhiều truy vấn giành CPU hơn. Làm mục 1 và 2 trước rồi đo lại.
+- **Với mục 1:** test chạy trên H2, không có `pg_trgm`, nên file migration này phải để ở thư mục chỉ PostgreSQL đọc.
+- Sau mỗi thay đổi, chạy lại mức 300 và so với bảng kết quả ở trên.
+
+### Giới hạn của phép đo
+
+- k6, app và PostgreSQL giành chung CPU, nên mức 200 lượt/giây là của laptop này. Máy chủ thật phải đo lại, với k6 chạy ở máy khác.
+- Mỗi mức mới chạy 1 lần, và dữ liệu tăng dần nên mức sau chạy trên bảng lớn hơn mức trước.
+- Mới đo API khách hàng. Nộp, rút, chuyển khoản có khóa dòng tài khoản nên có thể nghẽn ở chỗ khác, chưa được đo.
 
 ## Dữ liệu mẫu
 

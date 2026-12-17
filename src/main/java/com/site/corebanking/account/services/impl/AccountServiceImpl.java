@@ -1,5 +1,6 @@
 package com.site.corebanking.account.services.impl;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,7 @@ import com.site.corebanking.account.dto.responses.AccountStatusHistoryResponse;
 import com.site.corebanking.account.mapper.AccountMapper;
 import com.site.corebanking.account.mapper.AccountStatusHistoryMapper;
 import com.site.corebanking.account.services.AccountService;
+import com.site.corebanking.auth.constants.CacheKeyCustomer;
 import com.site.corebanking.core.constants.MessageResponseCommon;
 import com.site.corebanking.core.entities.AccountEntity;
 import com.site.corebanking.core.entities.AdminEntity;
@@ -29,6 +31,7 @@ import com.site.corebanking.core.repositories.AccountRepository;
 import com.site.corebanking.core.repositories.AccountStatusHistoryRepository;
 import com.site.corebanking.core.repositories.AdminRepository;
 import com.site.corebanking.core.repositories.CustomerRepository;
+import com.site.corebanking.core.security.SessionRevokeService;
 import com.site.corebanking.core.services.SpecificationBuilder;
 import com.site.corebanking.core.utils.CommonPaginationQuery;
 import com.site.corebanking.core.utils.PageResponse;
@@ -44,6 +47,8 @@ public class AccountServiceImpl implements AccountService {
     private final CustomerRepository customerRepository;
     private final AccountStatusHistoryRepository statusHistoryRepository;
     private final AdminRepository adminRepository;
+    private final SessionRevokeService sessionRevokeService;
+    private final ApplicationEventPublisher eventPublisher;
     private final AccountMapper accountMapper;
     private final AccountStatusHistoryMapper statusHistoryMapper;
 
@@ -151,5 +156,14 @@ public class AccountServiceImpl implements AccountService {
                 .orElseThrow(() -> new UnauthorizedException(MessageResponseCommon.RESPONSE_UNAUTHORIZED));
         statusHistoryRepository.save(statusHistoryMapper.toEntity(account, newStatus, reason.trim(), admin));
         account.setAccountStatus(newStatus);
+
+        String cusNo = account.getCustomer().getCusNo();
+        if (newStatus == AccountStatusEnum.LOCKED) {
+            sessionRevokeService.revokeCustomerSessions(cusNo);
+        }
+        // Khóa hoặc mở khóa đều xóa profile đang lưu trong Redis
+        if (newStatus != AccountStatusEnum.CLOSED) {
+            eventPublisher.publishEvent(new CacheKeyCustomer.ProfileChangeEvent(cusNo));
+        }
     }
 }

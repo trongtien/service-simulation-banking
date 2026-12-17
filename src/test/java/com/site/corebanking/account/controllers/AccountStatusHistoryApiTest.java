@@ -57,10 +57,14 @@ class AccountStatusHistoryApiTest {
         mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
                 {"cusNo": "%s", "cccd": "0792%08d", "phone": "09%08d", "username": "%s", "password": "Matkhau123"}"""
                 .formatted(cusNo, unique, unique, username))).andExpect(status().isCreated());
+        userToken = loginUser();
+    }
+
+    private String loginUser() throws Exception {
         String userLogin = mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
                 {"username": "%s", "password": "Matkhau123", "osType": "WEB"}""".formatted(username)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        userToken = JsonPath.read(userLogin, "$.accessToken");
+        return JsonPath.read(userLogin, "$.accessToken");
     }
 
     @Test
@@ -141,6 +145,10 @@ class AccountStatusHistoryApiTest {
     @Test
     void user_cannot_unlock_admin_lock() throws Exception {
         updateAccount("LOCKED", "Nghi ngờ gian lận").andExpect(status().isOk());
+
+        // Admin khóa thì khách hàng bị đăng xuất, phải đăng nhập lại
+        asUser("unlock", accountId).andExpect(status().isUnauthorized());
+        userToken = loginUser();
 
         // Khóa thêm lần nữa không biến khóa của admin thành khóa của user
         asUser("lock", accountId).andExpect(status().isOk());

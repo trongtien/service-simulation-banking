@@ -400,11 +400,82 @@ class AuthApiTest {
         String token = accessToken(tokens);
         mockMvc.perform(bearer(get("/customers"), token)).andExpect(status().isOk());
 
-        jdbcTemplate.update("update admins set admin_status = 'LOCKED' where id = ?", admin.getId());
+        String profileKey = "profile:admin:" + admin.getUsername();
+        mockMvc.perform(bearer(get("/auth/admin/me"), token)).andExpect(status().isOk());
+        assertThat(fakeCache).containsKey(profileKey);
+
+        mockMvc.perform(bearer(post("/admins/{username}/lock", admin.getUsername()), adminToken()))
+                .andExpect(status().isNoContent());
+        assertThat(fakeCache).doesNotContainKey(profileKey);
 
         expectUnauthorized(bearer(get("/customers"), token));
         adminRefresh(refreshToken(tokens)).andExpect(status().isUnauthorized());
         adminLogin(admin.getUsername(), PASSWORD).andExpect(status().isUnauthorized());
+
+        // Mở khóa: xoá profile cũ, đăng nhập lại được, phiên cũ không sống lại
+        fakeCache.put(profileKey, "profile cũ");
+        mockMvc.perform(bearer(post("/admins/{username}/unlock", admin.getUsername()), adminToken()))
+                .andExpect(status().isNoContent());
+        assertThat(fakeCache).doesNotContainKey(profileKey);
+        expectUnauthorized(bearer(get("/customers"), token));
+        adminLogin(admin.getUsername(), PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void admin_lock_rejects_self_unknown_admin_and_customers() throws Exception {
+        mockMvc.perform(bearer(post("/admins/{username}/lock", "ADMIN"), adminToken()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.message").value(MessageErrorAuth.CANNOT_LOCK_SELF));
+        mockMvc.perform(bearer(post("/admins/{username}/lock", "khong.ton.tai"), adminToken()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(MessageErrorAuth.ADMIN_NOT_FOUND));
+
+        String userToken = accessToken(body(login(registeredCustomer().username(), PASSWORD)));
+        mockMvc.perform(bearer(post("/admins/{username}/lock", "admin"), userToken)).andExpect(status().isForbidden());
+        mockMvc.perform(bearer(post("/admins/{username}/unlock", "admin"), userToken)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void admin_locking_account_ends_all_sessions_of_its_customer() throws Exception {
+        Customer customer = registeredCustomer();
+        long account = openAccount(customer);
+        String phone = body(login(customer.username(), PASSWORD));
+        String laptop = body(login(customer.username(), PASSWORD));
+        String other = accessToken(body(login(registeredCustomer().username(), PASSWORD)));
+        for (String token : List.of(accessToken(phone), accessToken(laptop), other)) {
+            mockMvc.perform(bearer(get("/auth/me"), token)).andExpect(status().isOk());
+        }
+
+        // Chỉ đổi hạn mức thì không đăng xuất
+        updateAccount(account, "ACTIVE");
+        mockMvc.perform(bearer(get("/auth/me"), accessToken(phone))).andExpect(status().isOk());
+
+        String profileKey = "profile:user:" + customer.cusNo();
+        assertThat(fakeCache).containsKey(profileKey);
+
+        updateAccount(account, "LOCKED");
+        assertThat(fakeCache).doesNotContainKey(profileKey);
+        expectUnauthorized(bearer(get("/auth/me"), accessToken(phone)));
+        expectUnauthorized(bearer(get("/auth/me"), accessToken(laptop)));
+        refresh(refreshToken(phone)).andExpect(status().isUnauthorized());
+        mockMvc.perform(bearer(get("/auth/me"), other)).andExpect(status().isOk());
+
+        // Vẫn đăng nhập lại để xem được, nhưng không giao dịch được
+        String again = accessToken(body(login(customer.username(), PASSWORD).andExpect(status().isOk())));
+        mockMvc.perform(bearer(cash("deposit", account), again)).andExpect(status().isUnprocessableContent());
+
+        // Mở khóa: xoá profile nhưng không đăng xuất
+        mockMvc.perform(bearer(get("/auth/me"), again)).andExpect(status().isOk());
+        assertThat(fakeCache).containsKey(profileKey);
+        updateAccount(account, "ACTIVE");
+        assertThat(fakeCache).doesNotContainKey(profileKey);
+        mockMvc.perform(bearer(get("/auth/me"), again)).andExpect(status().isOk());
+    }
+
+    private void updateAccount(long account, String accountStatus) throws Exception {
+        mockMvc.perform(bearer(json(put("/accounts/{id}", account), """
+                {"transactionLimit": 2000, "accountStatus": "%s", "statusReason": "Nghi ngờ gian lận"}"""
+                .formatted(accountStatus)), adminToken())).andExpect(status().isOk());
     }
 
     @Test
@@ -549,6 +620,8 @@ class AuthApiTest {
     void deleting_customer_ends_their_sessions() throws Exception {
         Customer customer = registeredCustomer();
         String tokens = body(login(customer.username(), PASSWORD));
+        // Gọi 1 lần để phiên đã nằm trong cache trước khi xoá
+        mockMvc.perform(bearer(get("/auth/me"), accessToken(tokens))).andExpect(status().isOk());
 
         mockMvc.perform(bearer(delete("/customers/{id}", customer.id()), adminToken()))
                 .andExpect(status().isNoContent());
