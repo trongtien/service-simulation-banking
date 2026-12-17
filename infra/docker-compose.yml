@@ -89,6 +89,8 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - ./grafana/datasource-prometheus.yml:/etc/grafana/provisioning/datasources/datasource-prometheus.yml:ro
+      - ./grafana/dashboard-provider.yml:/etc/grafana/provisioning/dashboards/dashboard-provider.yml:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
 
   # Nạp dữ liệu mẫu, chỉ chạy khi gọi: docker compose run --rm data-init
