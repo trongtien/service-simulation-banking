@@ -4,6 +4,8 @@ import { must } from '../lib/assert.js';
 /** Đuôi email chung của mọi khách hàng mẫu, dùng để tìm lại và để dọn (cleanup.sql). */
 export const EMAIL_DOMAIN = '@k6.test';
 export const UNKNOWN_ID = 999999999999;
+/** Loại của mọi khách hàng mẫu, mã có trong GET /customer-types. */
+export const CUSTOMER_TYPE = 'INDIVIDUAL';
 
 const FAMILY_NAMES = ['Nguyen', 'Tran', 'Le', 'Pham', 'Hoang', 'Phan', 'Vu', 'Dang', 'Bui', 'Do'];
 const MIDDLE_NAMES = ['Van', 'Thi', 'Minh', 'Ngoc', 'Duc', 'Thanh', 'Quang', 'Thu'];
@@ -33,6 +35,7 @@ export function customerBody(index, overrides) {
     email: `k6.${n}${EMAIL_DOMAIN}`,
     address: `${1 + randomInt(999)} Nguyen Hue`,
     provinceCode: '79',
+    customerTypeCode: CUSTOMER_TYPE,
     ...overrides,
   };
 }

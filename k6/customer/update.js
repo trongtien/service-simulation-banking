@@ -50,7 +50,8 @@ export default function () {
     const before = infoOf(customer.id);
     const update = (overrides) => customers.update(customer.id, { ...customer, ...overrides });
 
-    expectInvalid('body rỗng', customers.update(customer.id, {}), 'fullName', 'phone', 'email', 'provinceCode');
+    expectInvalid('body rỗng', customers.update(customer.id, {}),
+      'fullName', 'phone', 'email', 'provinceCode', 'customerTypeCode');
     expectInvalid('họ tên chỉ có khoảng trắng', update({ fullName: '   ' }), 'fullName');
     expectInvalid('số điện thoại bàn', update({ phone: '0212345678' }), 'phone');
     expectInvalid('email sai định dạng', update({ email: 'khong-phai-email' }), 'email');

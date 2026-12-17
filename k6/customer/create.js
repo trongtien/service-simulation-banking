@@ -22,7 +22,8 @@ export default function () {
   testCase('Thêm khách hàng với dữ liệu sai', () => {
     const create = (overrides) => customers.create(newCustomerBody(overrides));
 
-    expectInvalid('body rỗng', customers.create({}), 'fullName', 'cccd', 'phone', 'email', 'provinceCode');
+    expectInvalid('body rỗng', customers.create({}),
+      'fullName', 'cccd', 'phone', 'email', 'provinceCode', 'customerTypeCode');
     expectInvalid('họ tên chỉ có khoảng trắng', create({ fullName: '   ' }), 'fullName');
     expectInvalid('họ tên 101 ký tự', create({ fullName: 'a'.repeat(101) }), 'fullName');
     expectInvalid('CCCD 11 số', create({ cccd: '07920300123' }), 'cccd');

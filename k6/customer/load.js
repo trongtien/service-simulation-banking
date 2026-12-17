@@ -4,7 +4,9 @@ import exec from 'k6/execution';
 import { customers } from '../lib/api.js';
 import { checkBulk, must } from '../lib/assert.js';
 import { adminSession, shareAdminSession } from '../lib/http.js';
-import { EMAIL_DOMAIN, customerBody, pick, randomInt, randomName, randomStart } from '../data/customer.js';
+import {
+  CUSTOMER_TYPE, EMAIL_DOMAIN, customerBody, pick, randomInt, randomName, randomStart,
+} from '../data/customer.js';
 
 const RATE = Number(__ENV.RATE || 50);
 const VUS = RATE; // đủ để giữ tải khi mỗi lượt mất tới 1 giây
@@ -34,7 +36,10 @@ const OPERATIONS = {
   } },
   update: { weight: 15, maxP95: 500, run: ({ sample }) => {
     const { id, phone, email } = ownCustomer(sample);
-    const body = { phone, email, fullName: randomName(), address: `So ${Date.now()}`, provinceCode: pick(PROVINCE_CODES) };
+    const body = {
+      phone, email, fullName: randomName(), address: `So ${Date.now()}`,
+      provinceCode: pick(PROVINCE_CODES), customerTypeCode: CUSTOMER_TYPE,
+    };
     checkBulk('admin sửa: thành công', customers.update(id, body), 200);
     checkBulk('admin sửa: đọc lại đúng thông tin vừa sửa', customers.get(id), 200,
       (saved) => Object.keys(body).every((field) => saved[field] === body[field]));
