@@ -25,7 +25,10 @@ public class SecurityConfig {
 
     private static final String[] INFRA_PATHS = {
             "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
-            "/actuator/health/**"
+            "/actuator/health/**",
+
+            // Accepted router config promethod trace performent
+            "/actuator/health/**", "/actuator/prometheus"
     };
 
     private final RestSecurityErrorHandler errorHandler;
