@@ -62,6 +62,34 @@ services:
       TZ: Asia/Ho_Chi_Minh
     ports:
       - "${APP_PORT:-8080}:8080"
+      - "127.0.0.1:8081:8081"
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: corebanking-prometheus
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: corebanking-grafana
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/datasource-prometheus.yml:/etc/grafana/provisioning/datasources/datasource-prometheus.yml:ro
+      - grafana-data:/var/lib/grafana
 
   # Nạp dữ liệu mẫu, chỉ chạy khi gọi: docker compose run --rm data-init
   data-init:
@@ -81,3 +109,5 @@ services:
 
 volumes:
   db-data:
+  prometheus-data:
+  grafana-data:
